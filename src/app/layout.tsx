@@ -4,6 +4,7 @@ import { Archivo, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import { SITE_URL } from "./site-url";
 import { ServiceWorker } from "./service-worker";
 import { BottomRibbon, TopRibbon } from "./ribbons";
+import { WebAnalytics } from "./web-analytics";
 
 const heading = Archivo({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-heading" });
 const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-sans" });
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <BottomRibbon />
         <ServiceWorker />
+        <WebAnalytics tokens={process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN} />
       </body>
     </html>
   );
