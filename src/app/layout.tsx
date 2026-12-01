@@ -32,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <TopRibbon />
         {children}
         <BottomRibbon />
-        <InstallPrompt name="ZARODA Books" />
+        <InstallPrompt />
         <WebAnalytics tokens={process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN} />
       </body>
     </html>
