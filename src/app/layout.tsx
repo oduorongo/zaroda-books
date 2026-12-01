@@ -2,7 +2,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 import { Archivo, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import { SITE_URL } from "./site-url";
-import { ServiceWorker } from "./service-worker";
+import { InstallPrompt } from "./install-prompt";
 import { BottomRibbon, TopRibbon } from "./ribbons";
 import { WebAnalytics } from "./web-analytics";
 
@@ -32,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <TopRibbon />
         {children}
         <BottomRibbon />
-        <ServiceWorker />
+        <InstallPrompt name="ZARODA Books" />
         <WebAnalytics tokens={process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN} />
       </body>
     </html>
