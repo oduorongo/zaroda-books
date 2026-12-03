@@ -113,6 +113,33 @@ export const CIRCULARS: Circular[] = [
 
   // ---- Junior (FDJSE): a rate per learner, plus a basic allocation per school.
   {
+    programme: "FDJSE", level: "junior", ref: "Not shown on the copy (handwritten summary)", date: "2023-01",
+    term: "Term 1 2023",
+    note: "Taken from a handwritten summary, not the circular: check each rate before posting. Capacity building and textbooks were 0; no amounts per school are shown.",
+    accounts: {
+      OPERATIONS: account({ RMI: 1000, ADM: 300, ACT: 300, LTT: 300, MED: 525 }, {}, 2425, 0),
+      TUITION: account({ LAB: 225, MFP: 360, ASS: 258, STN: 800 }, {}, 1643, 0),
+    },
+  },
+  {
+    programme: "FDJSE", level: "junior", ref: "Not shown on the copy (handwritten summary)", date: "2023-05",
+    term: "Term 2 2023",
+    note: "Taken from a handwritten summary, not the circular: check each rate before posting. Administrative cost per school 57,869. Teachers guides, SMASSE and textbooks were 0.",
+    accounts: {
+      OPERATIONS: account({ RMI: 900, ADM: 135, ACT: 120, LTT: 120, MED: 405 }, { ADM: 57869 }, 1680, 57869),
+      TUITION: account({ LAB: 135, MFP: 180, ASS: 194, STN: 400 }, {}, 909, 0),
+    },
+  },
+  {
+    programme: "FDJSE", level: "junior", ref: "Not shown on the copy (handwritten summary)", date: "2023-09",
+    term: "Term 3 2023",
+    note: "Taken from a handwritten summary, not the circular: check each rate before posting. Teachers guides, SMASSE and textbooks were 0.",
+    accounts: {
+      OPERATIONS: account({ RMI: 600, ADM: 115, ACT: 80, LTT: 80, MED: 209 }, {}, 1084, 0),
+      TUITION: account({ LAB: 90, MFP: 160, ASS: 195, STN: 33.80 }, {}, 478.80, 0),
+    },
+  },
+  {
     programme: "FDJSE", level: "junior", ref: "MOE.HQs/3/7/33(15)", date: "2024-01-26",
     term: "Term 1 2024, first tranche",
     note: "Reference materials are printed as 1,446.075, which cannot be paid; 1,446.08 is used.",
