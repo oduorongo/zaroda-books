@@ -113,29 +113,29 @@ export const CIRCULARS: Circular[] = [
 
   // ---- Junior (FDJSE): a rate per learner, plus a basic allocation per school.
   {
-    programme: "FDJSE", level: "junior", ref: "Not shown on the copy (handwritten summary)", date: "2023-01",
+    programme: "FDJSE", level: "junior", ref: "Not shown on the copy", date: "2023-04",
     term: "Term 1 2023",
-    note: "Taken from a handwritten summary, not the circular: check each rate before posting. Capacity building and textbooks were 0; no amounts per school are shown.",
+    note: "Taken from a reference summary of the April 2023 circular, not the signed circular: check each rate before posting. SMASSE (100) and KICD textbooks (3,100) per learner were procured centrally and are left out.",
     accounts: {
-      OPERATIONS: account({ RMI: 1000, ADM: 300, ACT: 300, LTT: 300, MED: 525 }, {}, 2425, 0),
-      TUITION: account({ LAB: 225, MFP: 360, ASS: 258, STN: 800 }, {}, 1643, 0),
+      OPERATIONS: account({ RMI: 1500, ADM: 200, ACT: 200, LTT: 200, MED: 325 }, { ADM: 110000 }, 2425, 110000),
+      TUITION: account({ LAB: 225, MFP: 360, ASS: 258, STN: 800 }, { TGR: 5784.30 }, 1643, 5784.30),
     },
   },
   {
-    programme: "FDJSE", level: "junior", ref: "Not shown on the copy (handwritten summary)", date: "2023-05",
+    programme: "FDJSE", level: "junior", ref: "Release of Funds to Junior Secondary Schools for Term II 2023", date: "2023-06-15",
     term: "Term 2 2023",
-    note: "Taken from a handwritten summary, not the circular: check each rate before posting. Administrative cost per school 57,869. Teachers guides, SMASSE and textbooks were 0.",
+    note: "Only the account totals are known; the vote-head tables were not available. Split in the proportions of an earlier circular, and check against the signed circular before posting.",
     accounts: {
-      OPERATIONS: account({ RMI: 900, ADM: 135, ACT: 120, LTT: 120, MED: 405 }, { ADM: 57869 }, 1680, 57869),
-      TUITION: account({ LAB: 135, MFP: 180, ASS: 194, STN: 400 }, {}, 909, 0),
+      OPERATIONS: totalOnly(1680),
+      TUITION: totalOnly(909.30),
     },
   },
   {
-    programme: "FDJSE", level: "junior", ref: "Not shown on the copy (handwritten summary)", date: "2023-09",
+    programme: "FDJSE", level: "junior", ref: "Release of ESE Funds to JSS Third Term 2023", date: "2023-09",
     term: "Term 3 2023",
-    note: "Taken from a handwritten summary, not the circular: check each rate before posting. Teachers guides, SMASSE and textbooks were 0.",
+    note: "Taken from a reference summary, not the signed circular: check each rate before posting. KICD teachers guides and textbooks and SMASSE were 0.",
     accounts: {
-      OPERATIONS: account({ RMI: 600, ADM: 115, ACT: 80, LTT: 80, MED: 209 }, {}, 1084, 0),
+      OPERATIONS: account({ RMI: 600, ADM: 115, ACT: 80, LTT: 80, MED: 209 }, { ADM: 14431 }, 1084, 14431),
       TUITION: account({ LAB: 90, MFP: 160, ASS: 195, STN: 33.80 }, {}, 478.80, 0),
     },
   },

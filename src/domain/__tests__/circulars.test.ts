@@ -77,12 +77,13 @@ describe("the circular library", () => {
   });
 
   it("holds the three junior circulars of 2023", () => {
-    const y2023 = circularsFor("junior", "OPERATIONS").filter((c) => c.date.startsWith("2023"));
-    expect(y2023.map((c) => c.accounts.OPERATIONS!.perLearnerTotal))
-      .toEqual([toCents(1084), toCents(1680), toCents(2425)]);
-    expect(y2023.map((c) => c.accounts.TUITION!.perLearnerTotal))
-      .toEqual([toCents(478.80), toCents(909), toCents(1643)]);
-    expect(y2023[1].accounts.OPERATIONS!.flat).toEqual({ ADM: toCents(57869) });
+    const [t3, t2, t1] = circularsFor("junior", "OPERATIONS").filter((c) => c.date.startsWith("2023"));
+    expect(t1.accounts.OPERATIONS).toMatchObject({ perLearnerTotal: toCents(2425), flat: { ADM: toCents(110000) } });
+    expect(t1.accounts.TUITION).toMatchObject({ perLearnerTotal: toCents(1643), flat: { TGR: toCents(5784.30) } });
+    expect(t2.accounts.OPERATIONS).toMatchObject({ totalOnly: true, perLearnerTotal: toCents(1680) });
+    expect(t2.accounts.TUITION).toMatchObject({ totalOnly: true, perLearnerTotal: toCents(909.30) });
+    expect(t3.accounts.OPERATIONS).toMatchObject({ perLearnerTotal: toCents(1084), flat: { ADM: toCents(14431) } });
+    expect(t3.accounts.TUITION!.perLearnerTotal).toBe(toCents(478.80));
   });
 
   it("files a circular under the financial year it was issued in", () => {
