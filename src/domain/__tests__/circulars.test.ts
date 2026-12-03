@@ -76,6 +76,15 @@ describe("the circular library", () => {
     expect(jan2026.accounts.OPERATIONS).toMatchObject({ totalOnly: true, perLearnerTotal: toCents(312.41) });
   });
 
+  it("holds the three junior circulars of 2023", () => {
+    const y2023 = circularsFor("junior", "OPERATIONS").filter((c) => c.date.startsWith("2023"));
+    expect(y2023.map((c) => c.accounts.OPERATIONS!.perLearnerTotal))
+      .toEqual([toCents(1084), toCents(1680), toCents(2425)]);
+    expect(y2023.map((c) => c.accounts.TUITION!.perLearnerTotal))
+      .toEqual([toCents(478.80), toCents(909), toCents(1643)]);
+    expect(y2023[1].accounts.OPERATIONS!.flat).toEqual({ ADM: toCents(57869) });
+  });
+
   it("files a circular under the financial year it was issued in", () => {
     expect(circularYear("2025-02-13")).toBe("2024/25");
     expect(circularYear("2025-08-28")).toBe("2025/26");
