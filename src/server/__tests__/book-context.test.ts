@@ -23,6 +23,7 @@ vi.mock("@/server/queries", () => ({
   getFinancialYear: vi.fn(async () => ({ id: "fy1", label: "2025/26" })),
 }));
 vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("@/server/carry-forward", () => ({ followLastYear: vi.fn(async (fy: unknown) => fy) }));
 
 const { loadBook, ForbiddenError, ReadOnlyError } = await import("@/server/book-context");
 

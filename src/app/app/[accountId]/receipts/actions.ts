@@ -11,6 +11,7 @@ import type { Allocation, VoteHead } from "@/domain";
 import { loadBook } from "@/server/book-context";
 import { getPeriodForDate } from "@/server/periods";
 import { saveOpeningBalances, saveVoteHeadRates } from "@/server/queries";
+import { lastYearCarry } from "@/server/carry-forward";
 import { createTransaction, deleteTransaction, updateReceiptProject, updateTransaction, type LineRates } from "@/server/transactions";
 
 export async function saveOpeningBalancesAction(
@@ -18,7 +19,9 @@ export async function saveOpeningBalancesAction(
   form: FormData,
 ): Promise<string | null> {
   const accountId = String(form.get("accountId") ?? "");
-  const { fy } = await loadBook(accountId, { write: true, require: "openingBalances.set" });
+  const { fy, school, account } = await loadBook(accountId, { write: true, require: "openingBalances.set" });
+  const carry = await lastYearCarry(school.id, account.type, fy.label);
+  if (carry) return `These come from the FY ${carry.label} book and change with it. Correct that book instead.`;
 
   const cash = Number(form.get("openingCash") || 0);
   const bank = Number(form.get("openingBank") || 0);

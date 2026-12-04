@@ -136,10 +136,10 @@ export async function createBook(input: {
 }
 
 /**
- * Last year's book of the same account at the same school, if its June is
- * closed: its cash and bank carried down open the new year, and the heads the
- * school added to it come with them. A June still open has no settled
- * figures, so the new book opens at nil and the balances are typed in.
+ * Last year's book of the same account at the same school: the heads the school
+ * added to it come across, and once its June is closed, its cash and bank
+ * carried down open the new year. While June is still open the new book's
+ * opening follows last year's running figures (server/carry-forward.ts).
  */
 async function carriedForward(schoolId: string, accountType: AccountType, fyLabel: string) {
   const previous = previousFinancialYear(fyLabel);
@@ -164,7 +164,7 @@ async function carriedForward(schoolId: string, accountType: AccountType, fyLabe
       eq(schema.periods.financialYearId, book.fyId),
       eq(schema.periods.month, `${book.endsOn.slice(0, 7)}-01`),
     ));
-  if (june?.status !== "closed") return null;
+  const closed = june?.status === "closed";
 
   const heads = await db
     .select({ code: schema.voteHeads.code, name: schema.voteHeads.name })
@@ -172,7 +172,7 @@ async function carriedForward(schoolId: string, accountType: AccountType, fyLabe
     .where(eq(schema.voteHeads.accountId, book.accountId))
     .orderBy(schema.voteHeads.order);
 
-  return { cash: june.closingCash ?? 0, bank: june.closingBank ?? 0, heads };
+  return { cash: closed ? june.closingCash ?? 0 : undefined, bank: closed ? june.closingBank ?? 0 : undefined, heads };
 }
 
 /**
@@ -617,7 +617,11 @@ export const nextFinancialYear = (label: string) => {
 };
 
 /** Next year's book of the same account at the same school, if one is open. */
-export async function nextYearBook(schoolId: string, accountType: string, fyLabel: string) {
+export const nextYearBook = (schoolId: string, accountType: string, fyLabel: string) => yearBook(schoolId, accountType, nextFinancialYear(fyLabel));
+
+/** The book of the same account at the same school for another year, if one is open. */
+export async function yearBook(schoolId: string, accountType: string, label: string | null) {
+  if (!label) return null;
   const [book] = await db
     .select({ accountId: schema.accounts.id })
     .from(schema.accounts)
@@ -626,7 +630,7 @@ export async function nextYearBook(schoolId: string, accountType: string, fyLabe
       eq(schema.accounts.schoolId, schoolId),
       eq(schema.accounts.type, accountType),
       isNull(schema.accounts.archivedAt),
-      eq(schema.financialYears.label, nextFinancialYear(fyLabel)),
+      eq(schema.financialYears.label, label),
     ));
   return book?.accountId ?? null;
 }
