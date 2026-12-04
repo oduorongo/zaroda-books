@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balancesAfter, balancesAsAt, cashAvailableAsAt, moneyMoves } from "../balances";
+import { balancesAfter, balancesAsAt, bankShortAfter, cashAvailableAsAt, moneyMoves } from "../balances";
 import { toCents } from "../money";
 import type { Txn } from "../types";
 
@@ -122,5 +122,52 @@ describe("balancesAsAt", () => {
 
   it("is the opening balances before a date is chosen", () => {
     expect(balancesAsAt(opening, moneyMoves(txns), "")).toEqual(opening);
+  });
+});
+
+describe("bankShortAfter", () => {
+  const draw = (id: string, date: string, kes: number): Extract<Txn, { kind: "contra" }> => ({
+    id, date, kind: "contra", particulars: "cash from bank", from: "bank", to: "cash", amount: toCents(kes),
+  });
+  const bank = toCents(900);
+
+  it("passes while the bank covers every day", () => {
+    expect(bankShortAfter(bank, [], [draw("a", "2025-10-01", 900)])).toBeNull();
+  });
+
+  it("names the day the bank first goes below nothing", () => {
+    const before = [draw("a", "2025-10-01", 600)];
+    expect(bankShortAfter(bank, before, [...before, draw("b", "2025-10-05", 400)])).toBe("2025-10-05");
+  });
+
+  it("judges a day by its closing figure, so banking later the same day covers a draw", () => {
+    const banking: Txn = { ...draw("c", "2025-10-05", 500), from: "cash", to: "bank" };
+    expect(bankShortAfter(bank, [], [draw("b", "2025-10-05", 1200), banking])).toBeNull();
+  });
+
+  it("catches a later day stranded when earlier money is taken away", () => {
+    const deposit: Txn = { ...draw("d", "2025-10-01", 500), from: "cash", to: "bank" };
+    const before = [deposit, draw("e", "2025-11-01", 1300)];
+    expect(bankShortAfter(bank, before, [before[1]])).toBe("2025-11-01");
+  });
+
+  it("lets an already short book be corrected, but not made shorter", () => {
+    const before = [draw("a", "2025-10-01", 1000)];
+    expect(bankShortAfter(bank, before, [draw("a", "2025-10-01", 950)])).toBeNull();
+    expect(bankShortAfter(bank, before, [draw("a", "2025-10-01", 1100)])).toBe("2025-10-01");
+  });
+
+  it("counts a payment's bank leg", () => {
+    expect(bankShortAfter(toCents(200), [], [payment])).toBe("2025-10-09");
+  });
+});
+
+describe("bankShortAfter with a changed opening", () => {
+  const draw: Txn = { id: "a", date: "2025-10-01", kind: "contra", particulars: "cash from bank", from: "bank", to: "cash", amount: toCents(800) };
+  it("refuses an opening lowered below what was later drawn", () => {
+    expect(bankShortAfter(toCents(500), [draw], [draw], toCents(900))).toBe("2025-10-01");
+  });
+  it("allows an opening raised to cover it", () => {
+    expect(bankShortAfter(toCents(800), [draw], [draw], toCents(500))).toBeNull();
   });
 });
