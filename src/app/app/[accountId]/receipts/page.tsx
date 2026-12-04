@@ -7,6 +7,9 @@ import type { AccountType } from "@/domain";
 import { loadBook } from "@/server/book-context";
 import { queriedEntries } from "@/server/audit-queries";
 import { getTxns, receiptProjects } from "@/server/queries";
+import { lastYearCarry } from "@/server/carry-forward";
+import { nextFinancialYear, nextYearBook, yearBook } from "@/server/books";
+import { financialYearInProgress, previousFinancialYear } from "@/domain";
 import { updateProjectAction } from "./actions";
 import { ReceiptForm } from "./form";
 import { OpeningBalances } from "./opening-balances";
@@ -25,6 +28,21 @@ export default async function ReceiptsPage({
   const capitation = isCapitationAccount(school.level, account.type as AccountType);
   const canAmend = can(user.role, "entry.amend") && !user.readOnly;
   const txns = await getTxns(fy.id);
+  const [carry, lastYearId, nextId] = await Promise.all([
+    lastYearCarry(school.id, account.type, fy.label),
+    yearBook(school.id, account.type, previousFinancialYear(fy.label)),
+    nextYearBook(school.id, account.type, fy.label),
+  ]);
+  const nextLabel = nextFinancialYear(fy.label);
+  // Next year can be started while this one is still open: its opening follows this book until June closes.
+  // Only a year that has started can be opened (the new-book form offers no later one).
+  const nextYearHref = user.readOnly || (!nextId && Number(nextLabel.slice(0, 4)) > financialYearInProgress()) ? null : {
+    label: nextLabel,
+    exists: !!nextId,
+    href: nextId
+      ? `/app/${nextId}/receipts`
+      : `/app/new?${new URLSearchParams({ school: school.name, level: school.level, type: account.type, fy: nextLabel })}`,
+  };
   const project = takesProject(account.type as AccountType);
   const projects = project ? await receiptProjects(fy.id) : new Map();
 
@@ -58,6 +76,14 @@ export default async function ReceiptsPage({
       <OpeningBalances
         accountId={accountId}
         fyLabel={fy.label}
+        follows={carry ? {
+          label: carry.label,
+          final: carry.final,
+          href: lastYearId ? `/app/${lastYearId}/receipts` : null,
+          // Once this book closes a month its opening stays put: a later change to last year shows as a difference.
+          difference: carry.cash + carry.bank - fy.openingCash - fy.openingBank,
+        } : null}
+        nextYear={nextYearHref}
         openingCash={fy.openingCash ? String(toKes(fy.openingCash)) : ""}
         openingBank={fy.openingBank ? String(toKes(fy.openingBank)) : ""}
       />

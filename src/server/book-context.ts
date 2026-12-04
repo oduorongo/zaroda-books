@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/auth";
 import { ROLE_LABEL, can, type Action, type Role } from "@/domain";
 import { getBookForOrg, getFinancialYear, getVoteHeads } from "@/server/queries";
+import { followLastYear } from "@/server/carry-forward";
 
 /** Refused rather than silently ignored, so a view-as session cannot post. */
 export class ReadOnlyError extends Error {
@@ -59,10 +60,12 @@ export async function loadBook(
   }
 
   const { account, school } = await getBookForOrg(accountId, user.orgId, user.bookScope);
-  const [heads, fy] = await Promise.all([
+  const [heads, year] = await Promise.all([
     getVoteHeads(accountId),
     getFinancialYear(accountId),
   ]);
+  // Last year may still be open and edited: this year's opening cash and bank follow it.
+  const fy = user.readOnly ? year : await followLastYear(year, school.id, account.type);
 
   return { user, account, school, heads, fy };
 }
