@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { db, schema } from "@/db";
 import { and, eq } from "drizzle-orm";
-import { bankingContraFor, cashAvailableAsAt, validateTransaction, formatDate } from "@/domain";
+import { bankingContraFor, bankShortAfter, cashAvailableAsAt, validateTransaction, formatDate } from "@/domain";
 import type { NewTxn, ReceiptProject, Txn } from "@/domain";
 import { getTxns } from "./queries";
 
@@ -55,6 +55,25 @@ async function assertCashStaysCovered(
     }
   }
 }
+
+/** A bank account cannot pay out money it does not hold, so no entry may take it below nothing. */
+async function assertBankCovered(
+  financialYearId: string,
+  openingBank: number,
+  change: (txns: Txn[]) => Txn[],
+) {
+  const before = await getTxns(financialYearId);
+  const short = bankShortAfter(openingBank, before, change(before));
+  if (short) {
+    throw new Error(
+      `This would take the bank below nothing on ${formatDate(short)}: more would go out than the account holds. ` +
+      "Check the amounts against the bank statement.",
+    );
+  }
+}
+
+const asContra = (r: { id: string; date: string; particulars: string; cash: number; contraFrom: "cash" | "bank"; contraTo: "cash" | "bank" }): Txn =>
+  ({ id: r.id, date: r.date, particulars: r.particulars, kind: "contra", from: r.contraFrom, to: r.contraTo, amount: r.cash });
 
 /** The circular figures behind each allocation line, by vote head code. */
 export type LineRates = Record<string, { perLearner: number; flatAmount: number }>;
@@ -148,6 +167,7 @@ export async function createTransaction(input: {
   const banking = input.banking && t.kind === "receipt"
     ? await bankingRow(t, input.banking.date, id, period.financialYearId, input.userId)
     : null;
+  await assertBankCovered(fy.id, fy.openingBank, (txns) => [...txns, candidate, ...(banking ? [asContra(banking)] : [])]);
 
   // The Neon HTTP driver has no interactive transactions; `batch` is Neon's
   // atomic multi-statement call, so the transaction, its allocations, its
@@ -312,6 +332,11 @@ export async function updateTransaction(input: {
   const fresh = wants
     ? await bankingRow(t as Extract<NewTxn, { kind: "receipt" }>, wants.date, id, from.financialYearId, input.userId)
     : null;
+  await assertBankCovered(fy.id, fy.openingBank, (txns) => [
+    ...txns.filter((x) => x.id !== id && x.id !== banked?.id),
+    candidate,
+    ...(fresh ? [asContra(fresh)] : []),
+  ]);
 
   const bankingWrites = [
     ...(banked && (!fresh || banked.date !== fresh.date)
@@ -359,12 +384,18 @@ export async function deleteTransaction(input: {
   if (period.status === "closed") throw new Error("This month is closed. Reopen it to delete.");
   await assertInAccount(period.financialYearId, input.accountId);
 
+  const fy = await db.query.financialYears.findFirst({
+    where: eq(schema.financialYears.id, period.financialYearId),
+  });
   if (existing.kind === "contra") {
-    const fy = await db.query.financialYears.findFirst({
-      where: eq(schema.financialYears.id, period.financialYearId),
-    });
     await assertCashStaysCovered(period.financialYearId, fy!.openingCash, input.transactionId);
   }
+  // A receipt's banking goes with it on the foreign key, so it leaves the bank too.
+  const banked = await db.query.transactions.findFirst({
+    where: eq(schema.transactions.bankedFrom, input.transactionId),
+  });
+  await assertBankCovered(period.financialYearId, fy!.openingBank, (txns) =>
+    txns.filter((x) => x.id !== input.transactionId && x.id !== banked?.id));
 
   const lines = await db
     .select({ code: schema.voteHeads.code, amount: schema.allocations.amount })

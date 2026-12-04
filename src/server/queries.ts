@@ -2,7 +2,7 @@ import "server-only";
 import { db, schema } from "@/db";
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { BookScope, Txn, VoteHead } from "@/domain";
-import { bookAllows } from "@/domain";
+import { bankShortAfter, bookAllows, formatDate } from "@/domain";
 
 export async function getAccountAndSchool(accountId: string) {
   const [row] = await db
@@ -212,6 +212,14 @@ export async function saveOpeningBalances(
     .from(schema.periods)
     .where(and(eq(schema.periods.financialYearId, financialYearId), eq(schema.periods.status, "closed")));
   if (closed) throw new Error("A month of this book is closed. Reopen it before changing the opening balances.");
+
+  const [fy] = await db.select({ openingBank: schema.financialYears.openingBank }).from(schema.financialYears)
+    .where(eq(schema.financialYears.id, financialYearId));
+  const txns = await getTxns(financialYearId);
+  const short = bankShortAfter(openingBank, txns, txns, fy?.openingBank ?? openingBank);
+  if (short) {
+    throw new Error(`With this opening the bank would go below nothing on ${formatDate(short)}. Check it against last year's closing bank balance.`);
+  }
 
   await db
     .update(schema.financialYears)
