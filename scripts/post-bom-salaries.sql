@@ -1,4 +1,4 @@
--- Luoro JS, Operations: BOM teachers and cook, one cash voucher per month, July 2024 to
+-- Luoro JS, Operations: BOM teachers and cook, one cash voucher per month, July 2023 to
 -- June 2026, KSh 50,000 to PER (five teachers at 9,000, cook at 5,000).
 -- Neon SQL Editor, one step at a time. Step 4 is the same as in post-watchman-salary.sql.
 
@@ -9,7 +9,7 @@ with book as (
 ),
 months as (
   select d::date as month, (d + interval '1 month' - interval '1 day')::date as pay_date
-  from generate_series('2024-07-01'::date, '2026-06-01'::date, interval '1 month') d
+  from generate_series('2023-07-01'::date, '2026-06-01'::date, interval '1 month') d
 ),
 per as (
   select p.id, p.month, p.status, p.financial_year_id, fy.account_id from periods p
@@ -37,7 +37,7 @@ with book as (
 ),
 months as (
   select d::date as month, (d + interval '1 month' - interval '1 day')::date as pay_date
-  from generate_series('2024-07-01'::date, '2026-06-01'::date, interval '1 month') d
+  from generate_series('2023-07-01'::date, '2026-06-01'::date, interval '1 month') d
 ),
 per as (
   select p.id, p.month, p.status, p.financial_year_id, fy.account_id from periods p
@@ -73,7 +73,7 @@ with book as (
 ),
 months as (
   select d::date as month, (d + interval '1 month' - interval '1 day')::date as pay_date
-  from generate_series('2024-07-01'::date, '2026-06-01'::date, interval '1 month') d
+  from generate_series('2023-07-01'::date, '2026-06-01'::date, interval '1 month') d
 ),
 per as (
   select p.id, p.month, p.status, fy.account_id from periods p
