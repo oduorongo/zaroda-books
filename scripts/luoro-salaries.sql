@@ -1,4 +1,5 @@
--- Luoro JS, Operations: the watchman and the BOM teachers and cook, paid in cash from PER.
+-- Luoro JS, Operations: the watchman and the BOM teachers and cook, paid in cash from PER
+-- (SSW in a year that has no PER, such as 2022/23).
 -- Neon SQL Editor.
 --
 -- SALARIES runs as a preview: it reports what it would do and saves nothing. Change
@@ -38,10 +39,10 @@ begin
   -- the years, in order; a year follows the one before when that is the year just before it
   create temp table _fy on commit drop as
     select f.id, f.account_id, f.starts_on, f.ends_on, f.opening_cash,
-      (select v.id from vote_heads v where v.account_id = f.account_id and (upper(v.code) = 'PER' or v.name ilike 'personal emolument%')
-         order by (upper(v.code) = 'PER') desc limit 1) as head_id,
-      (select v.code from vote_heads v where v.account_id = f.account_id and (upper(v.code) = 'PER' or v.name ilike 'personal emolument%')
-         order by (upper(v.code) = 'PER') desc limit 1) as head_code,
+      (select v.id from vote_heads v where v.account_id = f.account_id and (upper(v.code) in ('PER', 'SSW') or v.name ilike 'personal emolument%')
+         order by (upper(v.code) = 'PER') desc, (upper(v.code) = 'SSW') limit 1) as head_id,
+      (select v.code from vote_heads v where v.account_id = f.account_id and (upper(v.code) in ('PER', 'SSW') or v.name ilike 'personal emolument%')
+         order by (upper(v.code) = 'PER') desc, (upper(v.code) = 'SSW') limit 1) as head_code,
       lag(f.id) over (order by f.starts_on) as prev_id,
       lag(f.ends_on) over (order by f.starts_on) as prev_end, 0 as seg
     from financial_years f where f.account_id in (select id from _book);
@@ -125,7 +126,7 @@ begin
 
   select string_agg(f.label, ', ') into reopen from financial_years f
     where f.id in (select per.fy from _want w join _per per on per.id = w.period_id where w.head_id is null);
-  if reopen is not null then raise exception 'These years'' books have no PER vote head: %', reopen; end if;
+  if reopen is not null then raise exception 'These years'' books have no PER or SSW vote head: %', reopen; end if;
   reopen := null;
 
   update _want w set old_id = (select o.id from _old o where o.payee = w.payee and o.first_month = w.first_month
