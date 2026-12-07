@@ -2,21 +2,24 @@
 -- Neon SQL Editor.
 --
 -- SALARIES runs as a preview: it reports what it would do and saves nothing. Change
--- `preview boolean := true` to false and run it again to save. Safe to run any number of times:
---   1. posts every month not yet paid, in each year whose book is open, dated the month end
---   2. amends a voucher whose amount or narration is not what is set below
---   3. a payment the cash box cannot cover on its month end, or that would leave the box short
---      on any later day of the year, moves to the first withdrawal from the bank that covers it
---   4. renumbers the vouchers 1..N per year in date order
--- Nothing is saved while a month it needs to change is closed: it names the months to reopen.
+-- `preview boolean := true` to false and run it again to save. Safe to run any number of times.
+--
+-- Each payee gets at most one voucher a month. In a month with a withdrawal from the bank it is
+-- dated the last withdrawal, otherwise the month end, and it pays every month owed (oldest first)
+-- that the cash box can take without going below zero on that day or any later day, across the
+-- following years too. What it cannot take waits for the next month, into the next year if need
+-- be. A month owed is never posted while the cash cannot cover it.
+-- The years' books follow one another: each year's opening cash is set to the year before's closing.
+-- Nothing is saved while a month on or after the earliest change is closed: it names them.
 
 -- SALARIES
 do $$
 declare
   preview boolean := true;
-  org uuid; owner uuid; hid uuid; hcode text; tgt record; rr record; dd record; pp record;
-  paid bigint; n_post int := 0; n_amend int := 0; n_move int := 0;
-  reopen text := ''; moved text := ''; unpaid text := ''; summary text;
+  org uuid; owner uuid; new_id uuid; rr record; mm record; pp record;
+  v_paid bigint := 0; v_av bigint; v_seg int := 0; v_day date; v_earliest date := 'infinity';
+  n_new int := 0; n_upd int := 0; n_del int := 0; n_open int := 0;
+  v_log text := ''; waiting text := ''; reopen text; summary text;
 begin
   create temp table _book on commit drop as
     select a.id, s.org_id from accounts a join schools s on s.id = a.school_id
@@ -25,137 +28,175 @@ begin
   if org is null then raise exception 'No Luoro Operations book found.'; end if;
   select user_id into owner from memberships where org_id = org order by (role = 'owner') desc, created_at limit 1;
 
-  create temp table _series (payee text, pre text, post text, amount bigint, first date, last date) on commit drop;
+  create temp table _series (payee text, ord int, pre text, post text, amount bigint, first date, last date) on commit drop;
   insert into _series values
-    ('JOSHUA OBIERO', 'Being payment for watchman salary for ', '', 500000, '2022-10-01', '2026-06-01'),
-    ('BOM TEACHERS AND COOK', 'Being payment for salaries for ',
+    ('JOSHUA OBIERO', 1, 'Being payment for watchman salary for ', '', 500000, '2022-10-01', '2026-06-01'),
+    ('BOM TEACHERS AND COOK', 2, 'Being payment for salaries for ',
      ': BOM teachers Maurine Owino 9,000, Irene Auma 9,000, Collins Onyango 9,000, Sammy Erick 9,000, Collins Odoyo 9,000; cook Beatrice Odoyo 5,000',
      5000000, '2023-07-01', '2026-06-01');
 
-  create temp table _per on commit drop as
-    select p.id, p.month, p.status, p.financial_year_id as fy, f.account_id from periods p
-    join financial_years f on f.id = p.financial_year_id where f.account_id in (select id from _book);
+  -- the years, in order; a year follows the one before when that is the year just before it
+  create temp table _fy on commit drop as
+    select f.id, f.account_id, f.starts_on, f.ends_on, f.opening_cash,
+      (select v.id from vote_heads v where v.account_id = f.account_id and (upper(v.code) = 'PER' or v.name ilike 'personal emolument%')
+         order by (upper(v.code) = 'PER') desc limit 1) as head_id,
+      (select v.code from vote_heads v where v.account_id = f.account_id and (upper(v.code) = 'PER' or v.name ilike 'personal emolument%')
+         order by (upper(v.code) = 'PER') desc limit 1) as head_code,
+      lag(f.id) over (order by f.starts_on) as prev_id,
+      lag(f.ends_on) over (order by f.starts_on) as prev_end, 0 as seg
+    from financial_years f where f.account_id in (select id from _book);
+  for rr in select * from _fy order by starts_on loop
+    if rr.prev_end is null or rr.prev_end + 1 <> rr.starts_on then v_seg := v_seg + 1; end if;
+    update _fy set seg = v_seg where id = rr.id;
+  end loop;
+  update _fy set prev_id = null where prev_end is null or prev_end + 1 <> starts_on;
 
-  create temp table _sal on commit drop as
-    select t.id, t.date, t.cash, t.narration, t.created_at, upper(t.particulars) as payee, per.fy, per.status,
-      to_date(substring(t.narration from 'for ([A-Za-z]+ [0-9]{4})'), 'FMMonth YYYY') as for_month,
-      null::date as due, null::date as new_date
+  create temp table _per on commit drop as
+    select p.id, p.month, p.status, p.financial_year_id as fy from periods p where p.financial_year_id in (select id from _fy);
+
+  -- salary vouchers already posted, and the months each covers
+  create temp table _old on commit drop as
+    select t.id, t.date, t.cash, t.narration, t.period_id, upper(t.particulars) as payee,
+      to_date(substring(t.narration from 'for ([A-Za-z]+ [0-9]{4})'), 'FMMonth YYYY') as first_month,
+      to_date(coalesce(substring(t.narration from ' to ([A-Za-z]+ [0-9]{4})'), substring(t.narration from 'for ([A-Za-z]+ [0-9]{4})')), 'FMMonth YYYY') as last_month,
+      (select a.vote_head_id from allocations a where a.transaction_id = t.id limit 1) as head_id,
+      false as keep
     from transactions t join _per per on per.id = t.period_id
     where t.kind = 'payment' and upper(t.particulars) in (select payee from _series)
       and substring(t.narration from 'for ([A-Za-z]+ [0-9]{4})') is not null;
 
-  -- 1. months not yet paid
-  for rr in
-    select s.payee, s.pre, s.post, s.amount, g::date as month, per.id as period_id, per.status, per.fy, per.account_id
-    from _series s cross join lateral generate_series(s.first, s.last, interval '1 month') g
-    join _per per on per.month = g::date
-    where not exists (select 1 from _sal x where x.payee = s.payee and x.for_month = g::date)
-    order by g, s.payee desc
-  loop
-    if rr.status = 'closed' then reopen := reopen || to_char(rr.month, 'FMMonth YYYY') || ', '; continue; end if;
-    hid := null;
-    select id, code into hid, hcode from vote_heads where account_id = rr.account_id
-      and (upper(code) = 'PER' or name ilike 'personal emolument%') order by (upper(code) = 'PER') desc limit 1;
-    if hid is null then raise exception 'No PER vote head in the book for %.', to_char(rr.month, 'FMMonth YYYY'); end if;
-    insert into _sal values (gen_random_uuid(), (rr.month + interval '1 month' - interval '1 day')::date, rr.amount,
-      rr.pre || to_char(rr.month, 'FMMonth YYYY') || rr.post, clock_timestamp(), rr.payee, rr.fy, 'open', rr.month, null, null)
-    returning * into pp;
-    insert into transactions (id, period_id, date, kind, particulars, narration, cash, bank, created_by, created_at)
-      values (pp.id, rr.period_id, pp.date, 'payment', rr.payee, pp.narration, rr.amount, 0, owner, pp.created_at);
-    insert into allocations (transaction_id, vote_head_id, amount) values (pp.id, hid, rr.amount);
-    insert into audit_log (org_id, user_id, action, entity, entity_id, after) values (org, owner, 'create', 'transaction', pp.id,
-      json_build_object('id', pp.id, 'date', pp.date, 'kind', 'payment', 'particulars', rr.payee, 'narration', pp.narration,
-        'cash', rr.amount, 'bank', 0, 'allocations', json_build_array(json_build_object('voteHeadCode', hcode, 'amount', rr.amount)))::text);
-    n_post := n_post + 1;
-  end loop;
-
-  -- 2. amount and narration as set above
-  for rr in
-    select x.id, x.cash, x.narration, x.status, x.for_month, s.amount, s.pre || to_char(x.for_month, 'FMMonth YYYY') || s.post as want
-    from _sal x join _series s on s.payee = x.payee
-    where x.cash <> s.amount or x.narration <> s.pre || to_char(x.for_month, 'FMMonth YYYY') || s.post
-  loop
-    if rr.status = 'closed' then reopen := reopen || to_char(rr.for_month, 'FMMonth YYYY') || ', '; continue; end if;
-    update transactions set cash = rr.amount, narration = rr.want where id = rr.id;
-    update allocations set amount = rr.amount where transaction_id = rr.id;
-    insert into audit_log (org_id, user_id, action, entity, entity_id, before, after) values (org, owner, 'update', 'transaction', rr.id,
-      json_build_object('cash', rr.cash, 'narration', rr.narration)::text, json_build_object('cash', rr.amount, 'narration', rr.want)::text);
-    update _sal set cash = rr.amount, narration = rr.want where id = rr.id;
-    n_amend := n_amend + 1;
-  end loop;
-
-  -- 3. cash in hand without the salaries, and the least it falls to from each day to the year end
-  update _sal set due = (for_month + interval '1 month' - interval '1 day')::date;
-  create temp table _cal on commit drop as
+  -- cash in hand day by day without them, and the least it falls to from each day on
+  create temp table _days on commit drop as
     with fixed as (
       select per.fy, t.date,
         case t.kind when 'receipt' then t.cash when 'payment' then -t.cash
           else (case when t.contra_to = 'cash' then t.cash else 0 end) - (case when t.contra_from = 'cash' then t.cash else 0 end) end as eff,
         (t.kind = 'contra' and t.contra_from = 'bank' and t.contra_to = 'cash') as withdrawal
       from transactions t join _per per on per.id = t.period_id
-      where t.id not in (select id from _sal)
+      where t.id not in (select id from _old)
     ),
     days as (
       select fy, date, bool_or(w) as withdrawal from (
-        select fy, date, withdrawal as w from fixed union all select fy, due, false from _sal
+        select fy, date, withdrawal as w from fixed
+        union all select fy, (month + interval '1 month' - interval '1 day')::date, false from _per
       ) z group by fy, date
     ),
     bal as (
-      select d.fy, d.date, d.withdrawal,
-        f.opening_cash + coalesce((select sum(eff) from fixed x where x.fy = d.fy and x.date <= d.date), 0) as bal
-      from days d join financial_years f on f.id = d.fy
+      select d.date, d.withdrawal, f.seg,
+        (select f0.opening_cash from _fy f0 where f0.seg = f.seg order by f0.starts_on limit 1)
+        + coalesce((select sum(x.eff) from fixed x join _fy fx on fx.id = x.fy where fx.seg = f.seg and x.date <= d.date), 0) as bal
+      from days d join _fy f on f.id = d.fy
     )
-    select fy, date, withdrawal, min(bal) over (partition by fy order by date desc) as least from bal;
+    select date, withdrawal, seg, bal, min(bal) over (partition by seg order by date desc) as low from bal;
 
-  for rr in select distinct fy from _sal loop
-    paid := 0;
-    for dd in select * from _cal where fy = rr.fy order by date loop
-      for pp in select * from _sal where fy = rr.fy and new_date is null and due <= dd.date order by due, payee desc loop
-        if (dd.date = pp.due or dd.withdrawal) and pp.cash <= dd.least - paid then
-          update _sal set new_date = dd.date where id = pp.id;
-          paid := paid + pp.cash;
-        end if;
+  -- the months owed, in every year whose book is open
+  create temp table _owed on commit drop as
+    select s.payee, s.ord, s.amount, g::date as month, null::date as paid_on
+    from _series s cross join lateral generate_series(s.first, s.last, interval '1 month') g
+    where exists (select 1 from _per where month = g::date);
+
+  -- month by month: one voucher per payee, on the last withdrawal or else the month end
+  v_seg := 0;
+  for mm in select per.month, f.seg from _per per join _fy f on f.id = per.fy order by per.month loop
+    if mm.seg <> v_seg then v_paid := 0; v_seg := mm.seg; end if;
+    select coalesce(max(date) filter (where withdrawal), (mm.month + interval '1 month' - interval '1 day')::date) into v_day
+      from _days where date >= mm.month and date < mm.month + interval '1 month';
+    select low - v_paid into v_av from _days where date = v_day;
+    for rr in select payee, amount from _series order by ord loop
+      for pp in select month from _owed where payee = rr.payee and paid_on is null and month <= mm.month order by month loop
+        exit when v_av < rr.amount;
+        update _owed set paid_on = v_day where payee = rr.payee and month = pp.month;
+        v_av := v_av - rr.amount; v_paid := v_paid + rr.amount;
       end loop;
     end loop;
   end loop;
 
-  for pp in select * from _sal where new_date is null order by due loop
-    unpaid := unpaid || E'\n  ' || pp.payee || ' for ' || to_char(pp.for_month, 'FMMonth YYYY');
+  create temp table _want on commit drop as
+    select o.payee, o.paid_on as date, min(o.month) as first_month, max(o.month) as last_month, count(*) as n,
+      sum(o.amount) as cash,
+      s.pre || to_char(min(o.month), 'FMMonth YYYY')
+        || case when count(*) > 1 then ' to ' || to_char(max(o.month), 'FMMonth YYYY') || ' (' || count(*) || ' months)' else '' end
+        || s.post || case when count(*) > 1 and s.post <> '' then ' a month' else '' end as narration,
+      per.id as period_id, f.head_id, f.head_code, null::uuid as old_id
+    from _owed o join _series s on s.payee = o.payee
+    join _per per on per.month = date_trunc('month', o.paid_on)::date join _fy f on f.id = per.fy
+    where o.paid_on is not null
+    group by o.payee, o.paid_on, s.pre, s.post, per.id, f.head_id, f.head_code;
+
+  if exists (select 1 from _want where head_id is null) then raise exception 'A year''s book has no PER vote head.'; end if;
+
+  update _want w set old_id = (select o.id from _old o where o.payee = w.payee and o.first_month = w.first_month
+    and o.last_month = w.last_month order by o.date limit 1);
+  update _old set keep = true where id in (select old_id from _want);
+
+  -- write: what changed, what is new, what is no longer owed
+  for rr in select w.*, o.date as old_date, o.period_id as old_period from _want w join _old o on o.id = w.old_id
+    where (o.date, o.cash, o.narration, o.period_id, o.head_id) is distinct from (w.date, w.cash, w.narration, w.period_id, w.head_id) loop
+    v_earliest := least(v_earliest, rr.old_date, rr.date);
+    update transactions set date = rr.date, period_id = rr.period_id, cash = rr.cash, narration = rr.narration where id = rr.old_id;
+    update allocations set amount = rr.cash, vote_head_id = rr.head_id where transaction_id = rr.old_id;
+    insert into audit_log (org_id, user_id, action, entity, entity_id, before, after)
+      select org, owner, 'update', 'transaction', rr.old_id,
+        json_build_object('date', o.date, 'cash', o.cash, 'narration', o.narration)::text,
+        json_build_object('date', rr.date, 'cash', rr.cash, 'narration', rr.narration)::text
+      from _old o where o.id = rr.old_id;
+    v_log := v_log || E'\n  changed ' || to_char(rr.date, 'DD Mon YYYY') || '  ' || rr.payee || '  ' || to_char(rr.first_month, 'Mon YYYY')
+      || case when rr.n > 1 then '-' || to_char(rr.last_month, 'Mon YYYY') else '' end || '  ' || to_char(rr.cash / 100, 'FM999,999');
+    n_upd := n_upd + 1;
   end loop;
 
-  for pp in select * from _sal where coalesce(new_date, due) <> date order by due loop
-    select id, status into tgt from _per where fy = pp.fy and month = date_trunc('month', coalesce(pp.new_date, pp.due))::date;
-    if pp.status = 'closed' or tgt.status = 'closed' then
-      if pp.status = 'closed' then reopen := reopen || to_char(pp.date, 'FMMonth YYYY') || ', '; end if;
-      if tgt.status = 'closed' then reopen := reopen || to_char(coalesce(pp.new_date, pp.due), 'FMMonth YYYY') || ', '; end if;
-      continue;
+  for rr in select * from _want where old_id is null order by date, payee desc loop
+    v_earliest := least(v_earliest, rr.date);
+    new_id := gen_random_uuid();
+    insert into transactions (id, period_id, date, kind, particulars, narration, cash, bank, created_by, created_at)
+      values (new_id, rr.period_id, rr.date, 'payment', rr.payee, rr.narration, rr.cash, 0, owner, clock_timestamp());
+    insert into allocations (transaction_id, vote_head_id, amount) values (new_id, rr.head_id, rr.cash);
+    insert into audit_log (org_id, user_id, action, entity, entity_id, after) values (org, owner, 'create', 'transaction', new_id,
+      json_build_object('id', new_id, 'date', rr.date, 'kind', 'payment', 'particulars', rr.payee, 'narration', rr.narration,
+        'cash', rr.cash, 'bank', 0, 'allocations', json_build_array(json_build_object('voteHeadCode', rr.head_code, 'amount', rr.cash)))::text);
+    v_log := v_log || E'\n  new     ' || to_char(rr.date, 'DD Mon YYYY') || '  ' || rr.payee || '  ' || to_char(rr.first_month, 'Mon YYYY')
+      || case when rr.n > 1 then '-' || to_char(rr.last_month, 'Mon YYYY') else '' end || '  ' || to_char(rr.cash / 100, 'FM999,999');
+    n_new := n_new + 1;
+  end loop;
+
+  for rr in select * from _old where not keep order by date loop
+    v_earliest := least(v_earliest, rr.date);
+    insert into audit_log (org_id, user_id, action, entity, entity_id, before)
+      select org, owner, 'delete', 'transaction', t.id, row_to_json(t)::text from transactions t where t.id = rr.id;
+    delete from transactions where id = rr.id;
+    v_log := v_log || E'\n  removed ' || to_char(rr.date, 'DD Mon YYYY') || '  ' || rr.payee || '  ' || to_char(rr.first_month, 'Mon YYYY')
+      || case when rr.last_month <> rr.first_month then '-' || to_char(rr.last_month, 'Mon YYYY') else '' end;
+    n_del := n_del + 1;
+  end loop;
+
+  -- each year opens with the year before's closing cash
+  for rr in select * from _fy where prev_id is not null order by starts_on loop
+    select f.opening_cash + coalesce(sum(case t.kind when 'receipt' then t.cash when 'payment' then -t.cash
+        else (case when t.contra_to = 'cash' then t.cash else 0 end) - (case when t.contra_from = 'cash' then t.cash else 0 end) end), 0)
+      into v_av
+      from financial_years f left join periods p on p.financial_year_id = f.id left join transactions t on t.period_id = p.id
+      where f.id = rr.prev_id group by f.opening_cash;
+    if v_av <> (select opening_cash from financial_years where id = rr.id) then
+      v_earliest := least(v_earliest, rr.starts_on);
+      insert into audit_log (org_id, user_id, action, entity, entity_id, before, after)
+        select org, owner, 'update', 'financial_year', rr.id, json_build_object('openingCash', opening_cash)::text,
+          json_build_object('openingCash', v_av)::text from financial_years where id = rr.id;
+      update financial_years set opening_cash = v_av where id = rr.id;
+      n_open := n_open + 1;
     end if;
-    update transactions set date = coalesce(pp.new_date, pp.due), period_id = tgt.id where id = pp.id;
-    insert into audit_log (org_id, user_id, action, entity, entity_id, before, after) values (org, owner, 'update', 'transaction', pp.id,
-      json_build_object('date', pp.date)::text, json_build_object('date', coalesce(pp.new_date, pp.due))::text);
-    moved := moved || E'\n  ' || pp.payee || ' for ' || to_char(pp.for_month, 'FMMonth YYYY') || ': '
-      || to_char(pp.date, 'DD Mon YYYY') || ' -> ' || to_char(coalesce(pp.new_date, pp.due), 'DD Mon YYYY');
-    n_move := n_move + 1;
   end loop;
 
-  if reopen <> '' then
-    raise exception 'Nothing was saved. Reopen these months in the app, then run this again: %',
-      (select string_agg(distinct m, ', ') from unnest(string_to_array(rtrim(reopen, ', '), ', ')) m);
+  select string_agg(to_char(month, 'FMMonth YYYY'), ', ' order by month) into reopen
+    from _per where status = 'closed' and month >= date_trunc('month', v_earliest);
+  if reopen is not null then
+    raise exception 'Nothing was saved. Reopen these months in the app, then run this again: %', reopen;
   end if;
-
-  -- 4. voucher numbers. Payments posted together share one entry time, so on a shared date they
-  -- would number in no particular order: set them a microsecond apart, in the order of their months.
-  with o as (
-    select id, row_number() over (partition by created_at order by for_month, payee desc) - 1 as n from _sal
-  )
-  update transactions t set created_at = t.created_at + o.n * interval '1 microsecond' from o where t.id = o.id and o.n > 0;
 
   with seq as (
     select t.id, p.financial_year_id as fy, t.vr_no as old_no,
       (row_number() over (partition by p.financial_year_id order by t.date, t.created_at, t.id))::text as new_no
     from transactions t join periods p on p.id = t.period_id
-    join financial_years f on f.id = p.financial_year_id
-    where f.account_id in (select id from _book) and t.kind = 'payment'
+    where p.financial_year_id in (select id from _fy) and t.kind = 'payment'
   ),
   m as (select * from seq where old_no is distinct from new_no),
   u as (update transactions t set vr_no = m.new_no from m where t.id = m.id returning t.id)
@@ -165,15 +206,20 @@ begin
     json_agg(json_build_object('id', id, 'vrNo', new_no) order by new_no::int)::text
   from m group by fy;
 
-  summary := format('%s posted, %s amended, %s carried forward.', n_post, n_amend, n_move)
-    || case when moved <> '' then E'\nCarried forward:' || moved else '' end
-    || case when unpaid <> '' then E'\nNo withdrawal later in the year covers these, so they stay on the month end:' || unpaid else '' end;
+  select string_agg(payee || ': ' || months || ' (' || to_char(total / 100, 'FM999,999') || ')', E'\n  ') into waiting from (
+    select payee, string_agg(to_char(month, 'FMMonth YYYY'), ', ' order by month) as months, sum(amount) as total
+    from _owed where paid_on is null group by payee
+  ) w;
+
+  summary := format('%s new, %s changed, %s removed vouchers; %s opening balance(s) set.', n_new, n_upd, n_del, n_open)
+    || v_log
+    || case when waiting is not null then E'\nNot yet paid, waiting for cash from the bank:\n  ' || waiting else '' end;
   if preview then raise exception E'PREVIEW, nothing was saved.\n%', summary; end if;
   raise notice '%', summary;
 end $$;
 
--- CHECK (read only). Salary payments not on their month end, and any month that ends with
--- cash in hand below zero. Nothing listed means every salary was paid on time and no month is short.
+-- CHECK (read only). Every salary voucher, with cash in hand at the end of its day, and any month
+-- that ends with cash in hand below zero.
 with book as (
   select a.id from accounts a join schools s on s.id = a.school_id
   where s.name ilike '%luoro%' and a.type = 'OPERATIONS' and a.archived_at is null
@@ -189,19 +235,19 @@ moves as (
   from transactions t join per on per.id = t.period_id
 ),
 lines as (
-  select per.fy, (per.month + interval '1 month' - interval '1 day')::date as date, 'Month end' as what, null as vr_no
+  select per.fy, (per.month + interval '1 month' - interval '1 day')::date as date, 'Month end' as what, null as vr_no, null::bigint as amount
   from per
   union all
-  select per.fy, t.date, initcap(t.particulars) || ' for ' || substring(t.narration from 'for ([A-Za-z]+ [0-9]{4})'), t.vr_no
+  select per.fy, t.date, t.particulars || ' for ' || substring(t.narration from 'for ([A-Za-z]+ [0-9]{4}( to [A-Za-z]+ [0-9]{4})?)'), t.vr_no, t.cash
   from transactions t join per on per.id = t.period_id
   where t.kind = 'payment' and upper(t.particulars) in ('JOSHUA OBIERO', 'BOM TEACHERS AND COOK')
-    and t.date <> (to_date(substring(t.narration from 'for ([A-Za-z]+ [0-9]{4})'), 'FMMonth YYYY') + interval '1 month' - interval '1 day')::date
+),
+c as (
+  select r.*, ((select opening_cash from per where per.fy = r.fy limit 1)
+    + coalesce((select sum(eff) from moves m where m.fy = r.fy and m.date <= r.date), 0)) as cash
+  from lines r
 )
-select r.date, r.what, r.vr_no,
-  round(((select opening_cash from per where per.fy = r.fy limit 1)
-    + coalesce((select sum(eff) from moves m where m.fy = r.fy and m.date <= r.date), 0)) / 100.0, 2) as cash_in_hand
-from lines r
-where r.what <> 'Month end'
-   or (select opening_cash from per where per.fy = r.fy limit 1)
-      + coalesce((select sum(eff) from moves m where m.fy = r.fy and m.date <= r.date), 0) < 0
-order by r.date, r.what;
+select date, what, vr_no, round(amount / 100.0, 2) as amount, round(cash / 100.0, 2) as cash_in_hand,
+  case when cash < 0 then 'NEGATIVE' end as flag
+from c where what <> 'Month end' or cash < 0
+order by date, what;
