@@ -12,8 +12,8 @@ months as (
   from generate_series('2023-07-01'::date, '2026-06-01'::date, interval '1 month') d
 ),
 per as (
-  select p.id, p.month, p.status, p.financial_year_id from periods p
-  join financial_years fy on fy.id = p.financial_year_id where fy.account_id = (select id from book)
+  select p.id, p.month, p.status, p.financial_year_id, fy.account_id from periods p
+  join financial_years fy on fy.id = p.financial_year_id where fy.account_id in (select id from book)
 ),
 paid as (
   select distinct date_trunc('month', t.date)::date as month from transactions t join per on per.id = t.period_id
@@ -24,8 +24,8 @@ select to_char(m.month, 'FMMonth YYYY') as month, m.pay_date,
        when paid.month is not null then 'already paid - skip'
        when per.status = 'closed' then 'CLOSED - reopen it'
        else 'ready' end as status,
-  (select school from book) as school,
-  (select code || ' ' || name from vote_heads where account_id = (select id from book)
+  (select school from book limit 1) as school,
+  (select code || ' ' || name from vote_heads where account_id = per.account_id
      and (upper(code) = 'PER' or name ilike 'personal emolument%') order by (upper(code) = 'PER') desc limit 1) as vote_head
 from months m left join per on per.month = m.month left join paid on paid.month = m.month
 order by m.month;
@@ -40,8 +40,8 @@ months as (
   from generate_series('2023-07-01'::date, '2026-06-01'::date, interval '1 month') d
 ),
 per as (
-  select p.id, p.month, p.status, p.financial_year_id from periods p
-  join financial_years fy on fy.id = p.financial_year_id where fy.account_id = (select id from book)
+  select p.id, p.month, p.status, p.financial_year_id, fy.account_id from periods p
+  join financial_years fy on fy.id = p.financial_year_id where fy.account_id in (select id from book)
 ),
 paid as (
   select distinct date_trunc('month', t.date)::date as month from transactions t join per on per.id = t.period_id
@@ -66,7 +66,7 @@ bal as (
 select date, round(before / 100.0, 2) as cash_before, round((before - salaries) / 100.0, 2) as cash_after
 from bal where salaries > 0 and before - salaries < 0 order by date;
 
--- STEP 3 (writes). Posts the payments. Does nothing while any month is closed or missing.
+-- STEP 3 (writes). Posts into every year whose book is open. Does nothing while any month is closed.
 with book as (
   select a.id, s.org_id from accounts a join schools s on s.id = a.school_id
   where s.name ilike '%luoro%' and a.type = 'OPERATIONS' and a.archived_at is null
@@ -76,28 +76,27 @@ months as (
   from generate_series('2023-07-01'::date, '2026-06-01'::date, interval '1 month') d
 ),
 per as (
-  select p.id, p.month, p.status from periods p
-  join financial_years fy on fy.id = p.financial_year_id where fy.account_id = (select id from book)
+  select p.id, p.month, p.status, fy.account_id from periods p
+  join financial_years fy on fy.id = p.financial_year_id where fy.account_id in (select id from book)
 ),
 paid as (
   select distinct date_trunc('month', t.date)::date as month from transactions t join per on per.id = t.period_id
   where t.kind = 'payment' and t.particulars ilike '%obiero%'
 ),
 head as (
-  select id, code from vote_heads where account_id = (select id from book)
-    and (upper(code) = 'PER' or name ilike 'personal emolument%') order by (upper(code) = 'PER') desc limit 1
+  select distinct on (account_id) account_id, id, code from vote_heads where account_id in (select id from book)
+    and (upper(code) = 'PER' or name ilike 'personal emolument%') order by account_id, (upper(code) = 'PER') desc
 ),
 who as (
-  select user_id from memberships where org_id = (select org_id from book) order by (role = 'owner') desc, created_at limit 1
+  select user_id from memberships where org_id = (select org_id from book limit 1) order by (role = 'owner') desc, created_at limit 1
 ),
 todo as (
-  select gen_random_uuid() as id, per.id as period_id, m.pay_date,
+  select gen_random_uuid() as id, per.id as period_id, m.pay_date, head.id as head_id, head.code,
     'Being payment for watchman salary for ' || to_char(m.month, 'FMMonth YYYY') as narration
-  from months m join per on per.month = m.month
+  from months m join per on per.month = m.month join head on head.account_id = per.account_id
   where m.month not in (select month from paid)
-    and exists (select 1 from head)
-    and not exists (select 1 from months m2 left join per p2 on p2.month = m2.month
-                    where (p2.id is null or p2.status = 'closed') and m2.month not in (select month from paid))
+    and not exists (select 1 from months m2 join per p2 on p2.month = m2.month
+                    where p2.status = 'closed' and m2.month not in (select month from paid))
 ),
 ins as (
   insert into transactions (id, period_id, date, kind, particulars, narration, cash, bank, created_by)
@@ -106,13 +105,13 @@ ins as (
 ),
 alloc as (
   insert into allocations (transaction_id, vote_head_id, amount)
-  select id, (select id from head), 500000 from todo returning id
+  select id, head_id, 500000 from todo returning id
 )
 insert into audit_log (org_id, user_id, action, entity, entity_id, after)
-select (select org_id from book), (select user_id from who), 'create', 'transaction', todo.id,
+select (select org_id from book limit 1), (select user_id from who), 'create', 'transaction', todo.id,
   json_build_object('id', todo.id, 'date', todo.pay_date, 'kind', 'payment', 'particulars', 'JOSHUA OBIERO',
     'narration', todo.narration, 'cash', 500000, 'bank', 0,
-    'allocations', json_build_array(json_build_object('voteHeadCode', (select code from head), 'amount', 500000)))::text
+    'allocations', json_build_array(json_build_object('voteHeadCode', todo.code, 'amount', 500000)))::text
 from todo
 returning entity_id as posted;
 
@@ -126,13 +125,13 @@ seq as (
     (row_number() over (partition by p.financial_year_id order by t.date, t.created_at, t.id))::text as new_no
   from transactions t join periods p on p.id = t.period_id
   join financial_years f on f.id = p.financial_year_id
-  where f.account_id = (select id from book) and t.kind = 'payment'
+  where f.account_id in (select id from book) and t.kind = 'payment'
 ),
 moved as (select * from seq where old_no is distinct from new_no),
 upd as (update transactions t set vr_no = m.new_no from moved m where t.id = m.id returning t.id)
 insert into audit_log (org_id, user_id, action, entity, entity_id, before, after)
-select (select org_id from book),
-  (select user_id from memberships where org_id = (select org_id from book) order by (role = 'owner') desc, created_at limit 1),
+select (select org_id from book limit 1),
+  (select user_id from memberships where org_id = (select org_id from book limit 1) order by (role = 'owner') desc, created_at limit 1),
   'voucher.resequenced', 'financial_year', fy,
   json_agg(json_build_object('id', id, 'vrNo', old_no) order by new_no::int)::text,
   json_agg(json_build_object('id', id, 'vrNo', new_no) order by new_no::int)::text
