@@ -29,7 +29,7 @@ select y.school, y.label as year,
   round(y.closing_bank / 100.0, 2) as closing_bank,
   round(least(y.lowest, y.opening_bank) / 100.0, 2) as lowest_bank,
   n.date as first_below_zero,
-  (select string_agg(coalesce(r.vr_no, '-') || ' ' || r.kind || ' ' || r.particulars || ' ' || to_char(r.eff / 100, 'FMS999,999,999'), '; ' order by r.created_at)
+  (select string_agg(coalesce(r.vr_no, '-') || ' ' || r.kind || ' ' || r.particulars || ' ' || to_char(r.eff / 100.0, 'FMS999,999,990.00'), '; ' order by r.created_at)
      from run r where r.fy = y.id and r.date = n.date and r.eff <> 0) as entries_that_day
 from yr y left join first_neg n on n.fy = y.id
 order by y.school, y.starts_on;

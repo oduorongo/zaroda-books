@@ -1,5 +1,5 @@
 -- LUORO PRIMARY (Peter Oduor Ongo), Operations 2025/26: voucher 23, bank charges on 30 June 2026,
--- from KSh 637.00 to KSh 408.80 so the bank does not end the year below zero. Changes nothing unless it
+-- from KSh 637.10 to KSh 408.80 so the bank does not end the year below zero. Changes nothing unless it
 -- finds exactly that voucher, in an open month, charged to one vote head.
 do $$
 declare
@@ -11,7 +11,7 @@ begin
   where s.name = 'LUORO PRIMARY' and o.name = 'Peter Oduor Ongo' and a.type = 'OPERATIONS' and a.archived_at is null
     and f.label = '2025/26' and tr.kind = 'payment' and tr.vr_no = '23';
   if t.id is null then raise exception 'Voucher 23 not found in LUORO PRIMARY 2025/26.'; end if;
-  if t.bank <> 63700 or t.cash <> 0 then raise exception 'Voucher 23 is not the KSh 637.00 bank payment (cash %, bank %). Nothing changed.', to_char(t.cash / 100.0, 'FM999,999,990.00'), to_char(t.bank / 100.0, 'FM999,999,990.00'); end if;
+  if t.bank <> 63710 or t.cash <> 0 then raise exception 'Voucher 23 is not the KSh 637.10 bank payment (cash %, bank %). Nothing changed.', to_char(t.cash / 100.0, 'FM999,999,990.00'), to_char(t.bank / 100.0, 'FM999,999,990.00'); end if;
   if t.status = 'closed' then raise exception 'June 2026 is closed. Reopen it in the app, then run this again.'; end if;
   select count(*) into n from allocations where transaction_id = t.id;
   if n <> 1 then raise exception 'Voucher 23 is split over % vote heads. Change it in the app instead.', n; end if;
