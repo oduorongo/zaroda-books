@@ -1,4 +1,4 @@
--- Luoro JS, Operations: the watchman and the BOM teachers and cook, paid in cash from PER,
+-- LUORO JUNIOR SCHOOL (organisation Peter Oduor Ongo), Operations: the watchman and the BOM teachers and cook, paid in cash from PER,
 -- and the other cash payments moved to the withdrawal that pays them
 -- (SSW in a year that has no PER, such as 2022/23).
 -- Neon SQL Editor.
@@ -27,10 +27,10 @@ declare
   v_log text := ''; waiting text := ''; reopen text; summary text; n_oth int := 0; v_stuck text;
 begin
   create temp table _book on commit drop as
-    select a.id, s.org_id from accounts a join schools s on s.id = a.school_id
-    where s.name ilike '%luoro%' and a.type = 'OPERATIONS' and a.archived_at is null;
+    select a.id, s.org_id from accounts a join schools s on s.id = a.school_id join orgs o on o.id = s.org_id
+    where s.name = 'LUORO JUNIOR SCHOOL' and o.name = 'Peter Oduor Ongo' and a.type = 'OPERATIONS' and a.archived_at is null;
   select org_id into org from _book limit 1;
-  if org is null then raise exception 'No Luoro Operations book found.'; end if;
+  if org is null then raise exception 'No LUORO JUNIOR SCHOOL Operations book found in Peter Oduor Ongo.'; end if;
   select user_id into owner from memberships where org_id = org order by (role = 'owner') desc, created_at limit 1;
 
   create temp table _series (payee text, ord int, pre text, post text, amount bigint, first date, last date) on commit drop;
@@ -53,7 +53,7 @@ begin
   select string_agg(distinct to_char(starts_on, 'YYYY') || '/' || to_char(ends_on, 'YY'), ', ') into reopen
     from _fy f where (select count(*) from _fy g where g.starts_on = f.starts_on) > 1;
   if reopen is not null then
-    raise exception 'Nothing was saved. More than one Luoro Operations book is open for: %. Archive the extra ones first.', reopen;
+    raise exception 'Nothing was saved. More than one LUORO JUNIOR SCHOOL Operations book is open for: %. Archive the extra ones first.', reopen;
   end if;
   reopen := null;
   for rr in select * from _fy order by starts_on loop
@@ -275,8 +275,8 @@ end $$;
 -- CHECK (read only). Every month that ends with cash in hand below zero, with what was withdrawn and
 -- paid in cash that month. Nothing listed means every month is regular.
 with book as (
-  select a.id from accounts a join schools s on s.id = a.school_id
-  where s.name ilike '%luoro%' and a.type = 'OPERATIONS' and a.archived_at is null
+  select a.id from accounts a join schools s on s.id = a.school_id join orgs o on o.id = s.org_id
+  where s.name = 'LUORO JUNIOR SCHOOL' and o.name = 'Peter Oduor Ongo' and a.type = 'OPERATIONS' and a.archived_at is null
 ),
 per as (
   select p.id, p.month, p.status, f.id as fy, f.label, f.opening_cash from periods p
