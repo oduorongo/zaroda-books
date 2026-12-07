@@ -1,5 +1,6 @@
 -- Luoro Junior School, Operations: watchman salary, KSh 5,000 cash, last day of
--- each month, July 2023 to June 2026, charged to PER. For the Neon SQL Editor.
+-- each month, October 2022 to June 2026, charged to PER. 2022/23 starts in October:
+-- there was not enough cash for July to September 2022. For the Neon SQL Editor.
 -- Paste and run one step at a time.
 
 -- STEP 1 (read only). Every row should say "ready" or "already paid - skip".
@@ -9,7 +10,7 @@ with book as (
 ),
 months as (
   select d::date as month, (d + interval '1 month' - interval '1 day')::date as pay_date
-  from generate_series('2023-07-01'::date, '2026-06-01'::date, interval '1 month') d
+  from generate_series('2022-10-01'::date, '2026-06-01'::date, interval '1 month') d
 ),
 per as (
   select p.id, p.month, p.status, p.financial_year_id, fy.account_id from periods p
@@ -37,7 +38,7 @@ with book as (
 ),
 months as (
   select d::date as month, (d + interval '1 month' - interval '1 day')::date as pay_date
-  from generate_series('2023-07-01'::date, '2026-06-01'::date, interval '1 month') d
+  from generate_series('2022-10-01'::date, '2026-06-01'::date, interval '1 month') d
 ),
 per as (
   select p.id, p.month, p.status, p.financial_year_id, fy.account_id from periods p
@@ -73,7 +74,7 @@ with book as (
 ),
 months as (
   select d::date as month, (d + interval '1 month' - interval '1 day')::date as pay_date
-  from generate_series('2023-07-01'::date, '2026-06-01'::date, interval '1 month') d
+  from generate_series('2022-10-01'::date, '2026-06-01'::date, interval '1 month') d
 ),
 per as (
   select p.id, p.month, p.status, fy.account_id from periods p
