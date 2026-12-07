@@ -50,6 +50,12 @@ begin
       lag(f.id) over (order by f.starts_on) as prev_id,
       lag(f.ends_on) over (order by f.starts_on) as prev_end, 0 as seg
     from financial_years f where f.account_id in (select id from _book);
+  select string_agg(distinct to_char(starts_on, 'YYYY') || '/' || to_char(ends_on, 'YY'), ', ') into reopen
+    from _fy f where (select count(*) from _fy g where g.starts_on = f.starts_on) > 1;
+  if reopen is not null then
+    raise exception 'Nothing was saved. More than one Luoro Operations book is open for: %. Archive the extra ones first.', reopen;
+  end if;
+  reopen := null;
   for rr in select * from _fy order by starts_on loop
     if rr.prev_end is null or rr.prev_end + 1 <> rr.starts_on then v_seg := v_seg + 1; end if;
     update _fy set seg = v_seg where id = rr.id;
