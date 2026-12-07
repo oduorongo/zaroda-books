@@ -144,13 +144,12 @@ begin
   end if;
 
   -- 4. voucher numbers. Payments posted together share one entry time, so on a shared date they
-  -- would number in no particular order: a microsecond apart, in the order of the months they pay.
+  -- would number in no particular order: set them a microsecond apart, in the order of their months.
   with o as (
     select id, row_number() over (partition by created_at order by for_month, payee desc) - 1 as n from _sal
   )
   update transactions t set created_at = t.created_at + o.n * interval '1 microsecond' from o where t.id = o.id and o.n > 0;
 
-  -- 4. voucher numbers
   with seq as (
     select t.id, p.financial_year_id as fy, t.vr_no as old_no,
       (row_number() over (partition by p.financial_year_id order by t.date, t.created_at, t.id))::text as new_no
