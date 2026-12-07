@@ -123,7 +123,10 @@ begin
     where o.paid_on is not null
     group by o.payee, o.paid_on, s.pre, s.post, per.id, f.head_id, f.head_code;
 
-  if exists (select 1 from _want where head_id is null) then raise exception 'A year''s book has no PER vote head.'; end if;
+  select string_agg(f.label, ', ') into reopen from financial_years f
+    where f.id in (select per.fy from _want w join _per per on per.id = w.period_id where w.head_id is null);
+  if reopen is not null then raise exception 'These years'' books have no PER vote head: %', reopen; end if;
+  reopen := null;
 
   update _want w set old_id = (select o.id from _old o where o.payee = w.payee and o.first_month = w.first_month
     and o.last_month = w.last_month order by o.date limit 1);
