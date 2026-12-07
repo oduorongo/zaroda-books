@@ -92,7 +92,7 @@ who as (
 ),
 todo as (
   select gen_random_uuid() as id, per.id as period_id, m.pay_date, head.id as head_id, head.code,
-    'Being payment for salaries for ' || to_char(m.month, 'FMMonth YYYY') || ': BOM teachers Maurine Owino 7,000, Irene Auma 7,000, Collins Onyango 7,000, Sammy Erick 7,000, Collins Onyango 7,000; cook Beatrice Odoyo 5,000' as narration
+    'Being payment for salaries for ' || to_char(m.month, 'FMMonth YYYY') || ': BOM teachers Maurine Owino 7,000, Irene Auma 7,000, Collins Onyango 7,000, Sammy Erick 7,000, Collins Odoyo 7,000; cook Beatrice Odoyo 5,000' as narration
   from months m join per on per.month = m.month join head on head.account_id = per.account_id
   where m.month not in (select month from paid)
     and not exists (select 1 from months m2 join per p2 on p2.month = m2.month
