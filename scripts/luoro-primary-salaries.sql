@@ -1,11 +1,12 @@
 -- LUORO PRIMARY (organisation Peter Oduor Ongo), Operations: the watchman and the BOM teacher and cook, paid in cash from SSW,
+-- the wi-fi subscription to Exton Technical Ltd, paid in cash from ICT,
 -- and the other cash payments moved to the withdrawal that pays them.
 -- Neon SQL Editor.
 --
 -- SALARIES runs as a preview: it reports what it would do and saves nothing. Change
 -- `preview boolean := true` to false and run it again to save. Safe to run any number of times.
 --
--- Each payee gets at most one voucher a month. In a month with a withdrawal from the bank it is
+-- Each payee gets at most one voucher a month. The salaries come first; the wi-fi takes the cash they leave. In a month with a withdrawal from the bank it is
 -- dated the last withdrawal, otherwise the month end, and it pays every month owed (oldest first)
 -- that the cash box can take without going below zero on that day or any later day, across the
 -- following years too. What it cannot take waits for the next month, into the next year if need
@@ -21,7 +22,7 @@ do $$
 declare
   preview boolean := true;
   org uuid; owner uuid; new_id uuid; rr record; mm record; pp record;
-  v_paid bigint := 0; v_av bigint; v_seg int := 0; v_day date; v_earliest date := 'infinity';
+  v_paid bigint := 0; v_av bigint; v_seg int := 0; v_day date; v_earliest date := 'infinity'; v_pass int; v_s0 date;
   n_new int := 0; n_upd int := 0; n_del int := 0; n_open int := 0;
   v_log text := ''; waiting text := ''; reopen text; summary text; n_oth int := 0; v_stuck text;
 begin
@@ -32,17 +33,16 @@ begin
   if org is null then raise exception 'No LUORO PRIMARY Operations book found in Peter Oduor Ongo.'; end if;
   select user_id into owner from memberships where org_id = org order by (role = 'owner') desc, created_at limit 1;
 
-  create temp table _series (payee text, ord int, pre text, post text, amount bigint, first date, last date) on commit drop;
+  create temp table _series (payee text, ord int, pre text, post text, amount bigint, first date, last date, head text, pass int) on commit drop;
   insert into _series values
-    ('JOHN OTIENO', 1, 'Being payment for watchman salary for ', '', 500000, '2023-02-01', '2026-06-01'),
+    ('JOHN OTIENO', 1, 'Being payment for watchman salary for ', '', 500000, '2023-02-01', '2026-06-01', 'SSW', 1),
     ('BOM TEACHER AND COOK', 2, 'Being payment for salaries for ',
-     ': BOM teacher Richard Odira 7,000; cook Naomi Atieno 5,000', 1200000, '2023-02-01', '2026-06-01');
+     ': BOM teacher Richard Odira 7,000; cook Naomi Atieno 5,000', 1200000, '2023-02-01', '2026-06-01', 'SSW', 1),
+    ('EXTON TECHNICAL LTD', 3, 'Being payment for wi-fi subscription for ', '', 450000, '2023-02-01', '2026-06-01', 'ICT', 2);
 
   -- the years, in order; a year follows the one before when that is the year just before it
   create temp table _fy on commit drop as
     select f.id, f.account_id, f.starts_on, f.ends_on, f.opening_cash,
-      (select v.id from vote_heads v where v.account_id = f.account_id and upper(v.code) = 'SSW' limit 1) as head_id,
-      (select v.code from vote_heads v where v.account_id = f.account_id and upper(v.code) = 'SSW' limit 1) as head_code,
       lag(f.id) over (order by f.starts_on) as prev_id,
       lag(f.ends_on) over (order by f.starts_on) as prev_end, 0 as seg
     from financial_years f where f.account_id in (select id from _book);
@@ -114,11 +114,13 @@ begin
     )
     select fy, date, withdrawal, seg, bal, min(bal) over (partition by seg order by date desc) as low from bal;
 
-  -- month by month: other payments first, then one voucher per payee, on the last withdrawal or else the month end
+  -- month by month: other payments first, then one voucher per payee, on the last withdrawal or else the month end.
+  -- The salaries are placed over all the months first; the wi-fi then takes what cash they leave.
+  for v_pass in 1..2 loop
   v_seg := 0;
   for mm in select per.month, f.seg from _per per join _fy f on f.id = per.fy order by per.month loop
     if mm.seg <> v_seg then v_paid := 0; v_seg := mm.seg; end if;
-    for rr in select * from _days where date >= mm.month and date < mm.month + interval '1 month' order by date loop
+    for rr in select * from _days where v_pass = 1 and date >= mm.month and date < mm.month + interval '1 month' order by date loop
       for pp in select * from _oth where new_date is null and date <= rr.date order by date, created_at loop
         if (pp.date = rr.date or rr.withdrawal) and pp.cash <= rr.low - v_paid
           and (rr.fy = pp.fy or not exists (select 1 from allocations a join vote_heads v on v.id = a.vote_head_id
@@ -131,14 +133,18 @@ begin
     end loop;
     select coalesce(max(date) filter (where withdrawal), (mm.month + interval '1 month' - interval '1 day')::date) into v_day
       from _days where date >= mm.month and date < mm.month + interval '1 month';
-    select low - v_paid into v_av from _days where date = v_day;
-    for rr in select payee, amount from _series order by ord loop
+    select min(date) into v_s0 from _days where seg = mm.seg;
+    select min(d.bal - coalesce((select sum(o.amount) from _owed o where o.paid_on between v_s0 and d.date), 0)
+        - coalesce((select sum(x.cash) from _oth x where x.new_date between v_s0 and d.date), 0))
+      into v_av from _days d where d.seg = mm.seg and d.date >= v_day;
+    for rr in select payee, amount from _series where pass = v_pass order by ord loop
       for pp in select month from _owed where payee = rr.payee and paid_on is null and month <= mm.month order by month loop
         exit when v_av < rr.amount;
         update _owed set paid_on = v_day where payee = rr.payee and month = pp.month;
         v_av := v_av - rr.amount; v_paid := v_paid + rr.amount;
       end loop;
     end loop;
+  end loop;
   end loop;
 
   create temp table _want on commit drop as
@@ -147,15 +153,18 @@ begin
       s.pre || to_char(min(o.month), 'FMMonth YYYY')
         || case when count(*) > 1 then ' to ' || to_char(max(o.month), 'FMMonth YYYY') || ' (' || count(*) || ' months)' else '' end
         || s.post || case when count(*) > 1 and s.post <> '' then ' a month' else '' end as narration,
-      per.id as period_id, f.head_id, f.head_code, null::uuid as old_id
+      per.id as period_id, v.id as head_id, v.code as head_code, null::uuid as old_id
     from _owed o join _series s on s.payee = o.payee
     join _per per on per.month = date_trunc('month', o.paid_on)::date join _fy f on f.id = per.fy
+    left join vote_heads v on v.account_id = f.account_id and upper(v.code) = s.head
     where o.paid_on is not null
-    group by o.payee, o.paid_on, s.pre, s.post, per.id, f.head_id, f.head_code;
+    group by o.payee, o.paid_on, s.pre, s.post, per.id, v.id, v.code;
 
-  select string_agg(f.label, ', ') into reopen from financial_years f
-    where f.id in (select per.fy from _owed o join _per per on per.month = o.month join _fy y on y.id = per.fy where y.head_id is null);
-  if reopen is not null then raise exception 'These years'' books have no SSW vote head: %', reopen; end if;
+  select string_agg(distinct s.head || ' in ' || fy.label, ', ') into reopen
+    from _owed o join _series s on s.payee = o.payee join _per per on per.month = o.month join _fy y on y.id = per.fy
+    join financial_years fy on fy.id = y.id
+    where not exists (select 1 from vote_heads v where v.account_id = y.account_id and upper(v.code) = s.head);
+  if reopen is not null then raise exception 'Nothing was saved. Add these vote heads in the app first: %', reopen; end if;
   reopen := null;
 
   update _want w set old_id = (select o.id from _old o where o.payee = w.payee and o.first_month = w.first_month
@@ -263,7 +272,7 @@ begin
     from _owed where paid_on is null group by payee
   ) w;
 
-  summary := format('%s new, %s changed, %s removed salary vouchers; %s other payment(s) moved; %s opening balance(s) set.',
+  summary := format('%s new, %s changed, %s removed vouchers (salaries and wi-fi); %s other payment(s) moved; %s opening balance(s) set.',
       n_new, n_upd, n_del, n_oth, n_open)
     || v_log
     || case when v_stuck is not null then E'\nNo later withdrawal covers these, so they stay on their dates:\n  ' || v_stuck else '' end
@@ -297,9 +306,9 @@ select m.label as year, to_char(m.month, 'FMMonth YYYY') as month, m.status,
   round(m.month_end / 100.0, 2) as cash_at_month_end,
   round(coalesce((select sum(cash) from tx where tx.fy = m.fy and tx.month = m.month and kind = 'contra' and contra_to = 'cash'), 0) / 100.0, 2) as withdrawn,
   round(coalesce((select sum(cash) from tx where tx.fy = m.fy and tx.month = m.month and kind = 'payment'
-    and upper(particulars) not in ('JOHN OTIENO', 'BOM TEACHER AND COOK')), 0) / 100.0, 2) as other_cash_paid,
+    and upper(particulars) not in ('JOHN OTIENO', 'BOM TEACHER AND COOK', 'EXTON TECHNICAL LTD')), 0) / 100.0, 2) as other_cash_paid,
   (select string_agg(to_char(date, 'DD Mon') || ' ' || particulars || ' ' || to_char(cash / 100, 'FM999,999'), '; ' order by date)
      from tx where tx.fy = m.fy and tx.month = m.month and kind = 'payment' and cash > 0
-       and upper(particulars) not in ('JOHN OTIENO', 'BOM TEACHER AND COOK')) as other_payments
+       and upper(particulars) not in ('JOHN OTIENO', 'BOM TEACHER AND COOK', 'EXTON TECHNICAL LTD')) as other_payments
 from m where m.month_end < 0
 order by m.month;
