@@ -15,7 +15,7 @@ function dismissedRecently() {
   }
 }
 
-/** Points visitors to the one ZARODA SCHOOL app (School, Sports, KSEF and Books), installed from zarodaschool.com/apps. */
+/** Points visitors to the one ZARODA SCHOOL app (School, Sports and Books), installed from zarodaschool.com/apps. */
 export function InstallPrompt() {
   const [show, setShow] = useState(false);
 
@@ -49,7 +49,7 @@ export function InstallPrompt() {
     >
       <div style={{ flex: 1, minWidth: 0 }}>
         <p style={{ margin: 0, fontWeight: 700, fontSize: 14 }}>Get the ZARODA SCHOOL app</p>
-        <p style={{ margin: "4px 0 0", fontSize: 12, opacity: 0.75 }}>School, Sports, KSEF and Books in one app on your home screen.</p>
+        <p style={{ margin: "4px 0 0", fontSize: 12, opacity: 0.75 }}>School, Sports and Books in one app on your home screen.</p>
         <a
           href={SCHOOL_APP}
           onClick={close}
