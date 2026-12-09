@@ -71,6 +71,14 @@ describe("the circular library", () => {
     expect(Object.values(thirds.perLearner).sort()).toEqual([33, 33, 34]);
   });
 
+  // The tuition page of the junior Term 1 2025 circular was never found, so it carries Term 3 2024's tuition rates.
+  it("gives junior Term 1 2025 the tuition rates of Term 3 2024", () => {
+    const jan2025 = CIRCULARS.find((c) => c.level === "junior" && c.date === "2025-01")!;
+    const sep2024 = CIRCULARS.find((c) => c.level === "junior" && c.date === "2024-09-02")!;
+    expect(jan2025.accounts.TUITION).toEqual(sep2024.accounts.TUITION);
+    expect(circularsFor("junior", "TUITION").map((c) => c.date)).toContain("2025-01");
+  });
+
   it("holds Term 1 2026 Account 2 as its total only", () => {
     const jan2026 = CIRCULARS.find((c) => c.ref === "MOE/DBE/6/2/3/28" && c.date === "2026-01-22")!;
     expect(jan2026.accounts.OPERATIONS).toMatchObject({ totalOnly: true, perLearnerTotal: toCents(312.41) });
