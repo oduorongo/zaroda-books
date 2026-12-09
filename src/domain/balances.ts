@@ -58,18 +58,3 @@ export const balancesAsAt = (opening: Balances, moves: MoneyMove[], asAt: string
     (a, m) => (m.date <= asAt ? { cash: a.cash + m.cash, bank: a.bank + m.bank } : a),
     opening,
   );
-
-/**
- * The first day a change leaves the bank below nothing, judged at the end of
- * each day. A day already short before the change only fails if the change
- * makes it shorter, so a book that is already wrong can still be corrected.
- */
-export function bankShortAfter(openingBank: Cents, before: Txn[], after: Txn[], openingBefore = openingBank): string | null {
-  const asAt = (txns: Txn[], date: string, opening = openingBank) =>
-    balancesAfter({ cash: 0, bank: opening }, txns.filter((t) => t.date <= date)).bank;
-  for (const date of [...new Set(after.map((t) => t.date))].sort()) {
-    const now = asAt(after, date);
-    if (now < 0 && now < asAt(before, date, openingBefore)) return date;
-  }
-  return null;
-}
