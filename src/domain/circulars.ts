@@ -189,12 +189,13 @@ export const CIRCULARS: Circular[] = [
   {
     programme: "FDJSE", level: "junior", ref: "Not shown on the copy", date: "2025-01",
     term: "Headed First Term 2025; the text says Term 3, 2024",
-    note: "Only the top of this circular was sent: its reference, date and tuition rates per learner are not on the copy, so tuition is entered by hand. RMI was retained centrally.",
+    note: "Only the top of this circular was sent: its reference, date and tuition rates per learner are not on the copy. Tuition uses the rates of the Term 3 2024 circular (2 September 2024): check them against the disbursement before posting. RMI was retained centrally.",
     accounts: {
       OPERATIONS: account(
         { ADM: 243.75, ACT: 168.75, LTT: 300, MED: 143.45 },
         { TEL: 27150, EWC: 3600, INT: 11250, PER: 66300 }, 855.95, 108300,
       ),
+      TUITION: account({ LAB: 90, MFP: 240, ASS: 126.81, STN: 400 }, { TGR: 3856.20 }, 856.81, 3856.20),
     },
   },
   {
