@@ -236,6 +236,7 @@ export default function Home() {
               <a href="mailto:support@zarodabooks.com" style={{ color: "var(--paper)" }}>support@zarodabooks.com</a>
             </div>
             <div style={{ marginLeft: "auto", display: "flex", gap: "1.25rem" }}>
+              <Link href="/guide" style={{ color: "var(--on-dark)" }}>User guide</Link>
               <Link href="/privacy" style={{ color: "var(--on-dark)" }}>Privacy</Link>
               <Link href="/terms" style={{ color: "var(--on-dark)" }}>Terms</Link>
             </div>
