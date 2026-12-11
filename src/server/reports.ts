@@ -43,6 +43,8 @@ export interface ReportDoc {
   landscape: boolean;
   filename: string;
   sections: Section[];
+  /** A number printed large in a box at the top right, as the voucher number is. */
+  badge?: { label: string; value: string };
 }
 
 const WIDE: ReportName[] = ["cash-book", "ledger", "payments", "vote-heads"];
@@ -441,12 +443,12 @@ function voucherDoc(
     period: formatDate(txn.date),
     landscape: false,
     filename: slug(`${school.name} payment voucher ${txn.vrNo || txn.date}`),
+    badge: { label: "VR No.", value: txn.vrNo ?? "—" },
     sections: [
       {
         columns: ["Details", ""],
         rows: [
           ["Date paid", formatDate(txn.date)],
-          ["Voucher no.", txn.vrNo ?? "—"],
           ["Cheque no.", txn.chequeNo ?? "—"],
           ["Payee / paid to", txn.particulars],
           ...(txn.narration ? [["Narration", txn.narration]] : []),
@@ -481,6 +483,7 @@ export function docToCsv(doc: ReportDoc): { filename: string; csv: string } {
     [doc.school],
     [`${doc.title} — ${doc.account} account, FY ${doc.fyLabel}`],
     [doc.period],
+    ...(doc.badge ? [[doc.badge.label, doc.badge.value]] : []),
     [],
   ];
   for (const s of doc.sections) {

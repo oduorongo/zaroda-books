@@ -47,6 +47,30 @@ export function drawLevelRule(pdf: jsPDF, level: SchoolLevel, left: number, righ
   else pdf.setLineWidth(0.9).line(left, y, right, y).setLineWidth(0.2).line(left, y + 1.4, right, y + 1.4);
 }
 
+/**
+ * The voucher number box at the top right, as the voucher page draws it (globals.css .vr-box): filled black for
+ * primary, a double box for junior, a heavy grey box for senior.
+ */
+export function drawBadge(pdf: jsPDF, level: SchoolLevel | undefined, badge: { label: string; value: string }, right: number, top: number) {
+  pdf.setFont("helvetica", "bold").setFontSize(22);
+  const w = Math.max(pdf.getTextWidth(badge.value), 18) + 8;
+  const h = 16;
+  const x = right - w;
+
+  pdf.setDrawColor(0).setTextColor(0);
+  if (level === "primary") {
+    pdf.setFillColor(0, 0, 0).rect(x, top, w, h, "F");
+    pdf.setTextColor(255);
+  } else if (level === "senior") {
+    pdf.setFillColor(228, 228, 228).setLineWidth(0.9).rect(x, top, w, h, "FD");
+  } else {
+    pdf.setLineWidth(0.4).rect(x, top, w, h).rect(x + 1, top + 1, w - 2, h - 2);
+  }
+  pdf.setFont("helvetica", "bold").setFontSize(7).text(badge.label.toUpperCase(), x + w - 3, top + 4.6, { align: "right" });
+  pdf.setFont("courier", "bold").setFontSize(22).text(badge.value, x + w - 3, top + h - 3, { align: "right" });
+  pdf.setTextColor(0);
+}
+
 /** The Zaroda footnote, at the foot of every page. */
 export function drawPoweredBy(pdf: jsPDF) {
   const width = pdf.internal.pageSize.getWidth();

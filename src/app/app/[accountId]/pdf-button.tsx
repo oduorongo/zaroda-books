@@ -3,7 +3,7 @@
 import { formatDate } from "@/domain";
 import { useEffect, useState } from "react";
 import type { SchoolLevel } from "@/domain";
-import { drawLevelBand, drawLevelRule, drawPoweredBy } from "./pdf-marks";
+import { drawBadge, drawLevelBand, drawLevelRule, drawPoweredBy } from "./pdf-marks";
 
 type Cell = string | number;
 interface Section {
@@ -23,6 +23,7 @@ interface ReportDoc {
   landscape: boolean;
   filename: string;
   sections: Section[];
+  badge?: { label: string; value: string };
 }
 
 const INK = [16, 34, 63] as const;
@@ -85,6 +86,7 @@ export function PdfButton({ href, landscape, months, label = "Download PDF", fil
         pdf.text(doc.title, width / 2, top + 12, { align: "center" });
         pdf.setFontSize(8.5).setTextColor(...MUTED);
         pdf.text(`${doc.account} account · FY ${doc.fyLabel} · ${doc.period}`, width / 2, top + 17, { align: "center" });
+        if (doc.badge) drawBadge(pdf, doc.level, doc.badge, width - margin, top - 2);
         if (doc.level) drawLevelRule(pdf, doc.level, margin, width - margin, top + 20);
         else pdf.setDrawColor(...INK).setLineWidth(0.4).line(margin, top + 20, width - margin, top + 20);
 
