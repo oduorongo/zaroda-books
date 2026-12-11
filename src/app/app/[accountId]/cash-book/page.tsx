@@ -54,7 +54,7 @@ export default async function Page({ params, searchParams }: {
               <tr>
                 <th>Date</th><th>Particulars</th><th>Ref</th>
                 <th className="n">Cash</th><th className="n">Bank</th><th className="n">Total</th>
-                {heads.map((h) => <th key={h.code} className="n">{h.name}</th>)}
+                {heads.map((h) => <th key={h.code} className="n">{h.name}<br /><span className="note">L.F. {h.order}</span></th>)}
               </tr>
             </thead>
             <tbody>

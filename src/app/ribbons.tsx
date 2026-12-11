@@ -19,6 +19,7 @@ export function TopRibbon() {
           <a href="#books">What it produces</a>
           <a href="#pricing">Pricing</a>
           <a href="#faq">Questions</a>
+          <Link href="/guide">User guide</Link>
           <Link href="/login" style={{ color: "var(--paper)" }}>Log in</Link>
           <Link href="/signup" className="btn btn-gold" style={{ color: "#fff", textDecoration: "none", padding: ".6rem 1.1rem", fontSize: ".9rem" }}>
             Create account

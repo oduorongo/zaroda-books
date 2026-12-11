@@ -39,14 +39,15 @@ export default async function Page({ params, searchParams }: {
       <MonthPicker accountId={accountId} report="trial-balance" periods={periods} active={monthKey(period.month)} posted={posted} />
       <table>
         <thead>
-          <tr><th>Details</th><th className="n">Dr</th><th className="n">Cr</th><th className="n">Balance</th><th className="n">Used</th></tr>
+          <tr><th>Details</th><th>L.F.</th><th className="n">Dr</th><th className="n">Cr</th><th className="n">Balance</th><th className="n">Used</th></tr>
         </thead>
         <tbody>
-          <tr className="carry"><td>Balance brought down &mdash; cash</td><td className="n" /><td className="n">{formatKes(tb.openingCash)}</td><td className="n" /><td className="n" /></tr>
-          <tr className="carry"><td>Balance brought down &mdash; bank</td><td className="n" /><td className="n">{formatKes(tb.openingBank)}</td><td className="n" /><td className="n" /></tr>
+          <tr className="carry"><td>Balance brought down &mdash; cash</td><td /><td className="n" /><td className="n">{formatKes(tb.openingCash)}</td><td className="n" /><td className="n" /></tr>
+          <tr className="carry"><td>Balance brought down &mdash; bank</td><td /><td className="n" /><td className="n">{formatKes(tb.openingBank)}</td><td className="n" /><td className="n" /></tr>
           {tb.lines.map((l) => (
             <tr key={l.code}>
               <td>{l.name}</td>
+              <td>{l.folio}</td>
               <td className="n">{formatKes(l.dr)}</td>
               <td className="n">{formatKes(l.cr)}</td>
               <td className="n">{formatKes(l.cr - l.dr)}</td>
@@ -55,10 +56,11 @@ export default async function Page({ params, searchParams }: {
               </td>
             </tr>
           ))}
-          <tr className="carry"><td>Balance carried down &mdash; cash</td><td className="n">{formatKes(tb.closingCash)}</td><td className="n" /><td className="n" /><td className="n" /></tr>
-          <tr className="carry"><td>Balance carried down &mdash; bank</td><td className="n">{formatKes(tb.closingBank)}</td><td className="n" /><td className="n" /><td className="n" /></tr>
+          <tr className="carry"><td>Balance carried down &mdash; cash</td><td /><td className="n">{formatKes(tb.closingCash)}</td><td className="n" /><td className="n" /><td className="n" /></tr>
+          <tr className="carry"><td>Balance carried down &mdash; bank</td><td /><td className="n">{formatKes(tb.closingBank)}</td><td className="n" /><td className="n" /><td className="n" /></tr>
           <tr className="total">
             <td>Total</td>
+            <td />
             <td className="n">{formatKes(tb.totalDr)}</td>
             <td className="n">{formatKes(tb.totalCr)}</td>
             <td className="n">{formatKes(headsBalance)}</td>

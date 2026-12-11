@@ -10,6 +10,8 @@ import type { Txn, VoteHead } from "./types";
 export interface LedgerLine {
   code: string;
   name: string;
+  /** Ledger folio: the head's place in the chart, its page in the ledger. */
+  folio: number;
   voteDr: Cents;   // this period
   voteCr: Cents;
   prevDr: Cents;   // brought forward
@@ -35,7 +37,7 @@ export function buildLedger(
     }
     const prev = previous[h.code] ?? { dr: 0, cr: 0 };
     return {
-      code: h.code, name: h.name,
+      code: h.code, name: h.name, folio: h.order,
       voteDr, voteCr, prevDr: prev.dr, prevCr: prev.cr,
       dr: prev.dr + voteDr, cr: prev.cr + voteCr,
     };
