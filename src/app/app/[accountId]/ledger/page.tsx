@@ -40,6 +40,7 @@ export default async function Page({ params, searchParams }: {
       <table>
         <thead>
           <tr>
+            <th>L.F.</th>
             <th>Vote head</th>
             <th className="n">Received (Cr)</th>
             <th className="n">Spent (Dr)</th>
@@ -50,6 +51,7 @@ export default async function Page({ params, searchParams }: {
         <tbody>
           {lines.map((l) => (
             <tr key={l.code}>
+              <td>{l.folio}</td>
               <td><span className="code" style={{ marginRight: ".6rem" }}>{l.code}</span>{l.name}</td>
               <td className="n">{formatKes(l.cr)}</td>
               <td className="n">{formatKes(l.dr)}</td>
@@ -60,6 +62,7 @@ export default async function Page({ params, searchParams }: {
             </tr>
           ))}
           <tr className="total">
+            <td />
             <td>Total</td>
             <td className="n">{formatKes(totals.cr)}</td>
             <td className="n">{formatKes(totals.dr)}</td>

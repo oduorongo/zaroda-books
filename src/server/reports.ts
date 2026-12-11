@@ -71,7 +71,7 @@ export async function reportDoc(
       before(txns, month),
     );
     const cb = buildCashBook(opening, inMonth(txns, month), heads);
-    const columns = ["Date", "Particulars", "Ref", "Cash", "Bank", "Total", ...heads.map((h) => h.name)];
+    const columns = ["Date", "Particulars", "Ref", "Cash", "Bank", "Total", ...heads.map((h) => `${h.name} (L.F. ${h.order})`)];
 
     const side = (
       heading: string,
@@ -110,12 +110,12 @@ export async function reportDoc(
     const lines = buildLedger(upTo(txns, month), heads);
     const totals = lines.reduce((a, l) => ({ dr: a.dr + l.dr, cr: a.cr + l.cr }), { dr: 0, cr: 0 });
     sections = [{
-      columns: ["Code", "Vote head", "Received (Cr)", "Spent (Dr)", "Balance", "Used %"],
+      columns: ["L.F.", "Code", "Vote head", "Received (Cr)", "Spent (Dr)", "Balance", "Used %"],
       rows: lines.map((l) => [
-        l.code, l.name, csvAmount(l.cr), csvAmount(l.dr), csvAmount(l.cr - l.dr),
+        l.folio, l.code, l.name, csvAmount(l.cr), csvAmount(l.dr), csvAmount(l.cr - l.dr),
         l.cr ? `${Math.round((l.dr / l.cr) * 100)}%` : "",
       ]),
-      total: ["", "Total", csvAmount(totals.cr), csvAmount(totals.dr), csvAmount(totals.cr - totals.dr), ""],
+      total: ["", "", "Total", csvAmount(totals.cr), csvAmount(totals.dr), csvAmount(totals.cr - totals.dr), ""],
     }];
   }
 
@@ -127,18 +127,18 @@ export async function reportDoc(
     );
     const headsBalance = tb.lines.reduce((a, l) => a + l.cr - l.dr, 0);
     sections = [{
-      columns: ["Details", "Dr", "Cr", "Balance", "Used %"],
+      columns: ["Details", "L.F.", "Dr", "Cr", "Balance", "Used %"],
       rows: [
-        ["Balance brought down — cash", "", csvAmount(tb.openingCash), "", ""],
-        ["Balance brought down — bank", "", csvAmount(tb.openingBank), "", ""],
+        ["Balance brought down — cash", "", "", csvAmount(tb.openingCash), "", ""],
+        ["Balance brought down — bank", "", "", csvAmount(tb.openingBank), "", ""],
         ...tb.lines.map((l) => [
-          l.name, csvAmount(l.dr), csvAmount(l.cr), csvAmount(l.cr - l.dr),
+          l.name, l.folio, csvAmount(l.dr), csvAmount(l.cr), csvAmount(l.cr - l.dr),
           l.cr ? `${Math.round((l.dr / l.cr) * 100)}%` : "",
         ]),
-        ["Balance carried down — cash", csvAmount(tb.closingCash), "", "", ""],
-        ["Balance carried down — bank", csvAmount(tb.closingBank), "", "", ""],
+        ["Balance carried down — cash", "", csvAmount(tb.closingCash), "", "", ""],
+        ["Balance carried down — bank", "", csvAmount(tb.closingBank), "", "", ""],
       ],
-      total: ["Total", csvAmount(tb.totalDr), csvAmount(tb.totalCr), csvAmount(headsBalance), ""],
+      total: ["Total", "", csvAmount(tb.totalDr), csvAmount(tb.totalCr), csvAmount(headsBalance), ""],
       note: tb.balanced
         ? period.status === "closed"
           ? "The book balances. This month is closed."

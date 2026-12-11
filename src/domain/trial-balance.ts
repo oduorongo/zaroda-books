@@ -7,7 +7,7 @@ export interface TrialBalance {
   asAt: string;
   openingCash: Cents;
   openingBank: Cents;
-  lines: { code: string; name: string; dr: Cents; cr: Cents }[];
+  lines: { code: string; name: string; folio: number; dr: Cents; cr: Cents }[];
   closingCash: Cents;
   closingBank: Cents;
   totalDr: Cents;
@@ -30,7 +30,7 @@ export function buildTrialBalance(
   const ledger = buildLedger(txnsToDate, heads);
   const { cash, bank } = balancesAfter(yearOpening, txnsToDate);
 
-  const lines = ledger.map(({ code, name, dr, cr }) => ({ code, name, dr, cr }));
+  const lines = ledger.map(({ code, name, folio, dr, cr }) => ({ code, name, folio, dr, cr }));
   const totalDr = lines.reduce((a, l) => a + l.dr, 0) + cash + bank;
   const totalCr = lines.reduce((a, l) => a + l.cr, 0) + yearOpening.cash + yearOpening.bank;
 

@@ -291,7 +291,7 @@ export default function GuidePage() {
       <table className="prose-table">
         <tbody>
           <tr><td><strong>Cash book</strong></td><td>The analysed cash book: receipts and payments in cash and bank columns, analysed by vote head, with balances brought and carried down.</td></tr>
-          <tr><td><strong>Ledger</strong></td><td>Each vote head’s account: receipts credited, payments debited, and its balance.</td></tr>
+          <tr><td><strong>Ledger</strong></td><td>Each vote head’s account: receipts credited, payments debited, and its balance. Each account has its ledger folio (L.F.), the vote head’s number in the chart; the cash book prints it under each vote head’s column and the trial balance beside each vote head.</td></tr>
           <tr><td><strong>Trial balance</strong></td><td>Proves the book balances. A month cannot close until it does.</td></tr>
           <tr><td><strong>Cash flow</strong></td><td>Money in and out over the period, ending in the closing cash and bank.</td></tr>
           <tr><td><strong>Bank reconciliation</strong></td><td>The book’s bank balance against the bank statement (next section).</td></tr>
