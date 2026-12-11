@@ -101,6 +101,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <form action={logout}>
             <button type="submit" className="btn-link">Sign out</button>
           </form>
+          <Link href="/guide" target="_blank" style={{ fontSize: ".78rem", color: "var(--on-dark-dim)" }}>
+            User guide
+          </Link>
           <a
             href="https://zarodasolutions.app"
             target="_blank"

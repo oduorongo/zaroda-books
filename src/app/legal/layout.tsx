@@ -14,6 +14,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
             </span>
           </Link>
           <div style={{ display: "flex", gap: "1.5rem", fontSize: ".9rem" }}>
+            <Link href="/guide" style={{ color: "var(--on-dark)" }}>Guide</Link>
             <Link href="/privacy" style={{ color: "var(--on-dark)" }}>Privacy</Link>
             <Link href="/terms" style={{ color: "var(--on-dark)" }}>Terms</Link>
             <Link href="/" style={{ color: "var(--on-dark)" }}>Home</Link>

@@ -400,6 +400,8 @@ a:hover { color: var(--gold); }
 .legal td { vertical-align: top; line-height: 1.6; }
 @media (max-width: 720px) {
   .legal { padding: 2rem 1rem 3rem; }
+  /* Tables of words, not figures: they wrap instead of scrolling. */
+  .legal table.prose-table, .legal table.prose-table td { display: revert; white-space: normal; }
 }
 
 /* "What comes out" on the landing page. The split was an inline style, so no

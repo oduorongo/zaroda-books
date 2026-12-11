@@ -25,6 +25,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/privacy", destination: "/legal/privacy" },
       { source: "/terms", destination: "/legal/terms" },
+      { source: "/guide", destination: "/legal/guide" },
     ];
   },
 };
