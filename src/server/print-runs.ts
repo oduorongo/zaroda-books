@@ -83,9 +83,11 @@ export async function printPage(accountId: string) {
 }
 
 const ONE_PER_MONTH: Partial<Record<PrintPart, ReportName>> = {
-  "cash-book": "cash-book", "trial-balance": "trial-balance", "bank-reconciliation": "bank-reconciliation",
+  "cash-book": "cash-book", "trial-balance": "trial-balance",
 };
-const AS_AT_LAST: Partial<Record<PrintPart, ReportName>> = { ledger: "ledger", "cash-flow": "cash-flow" };
+const AS_AT_LAST: Partial<Record<PrintPart, ReportName>> = {
+  ledger: "ledger", "cash-flow": "cash-flow", "bank-reconciliation": "bank-reconciliation",
+};
 
 /**
  * The whole printed set as one list of pages: a contents page, then each part in filing order. Vouchers run
@@ -118,6 +120,7 @@ export async function printPackDocs(accountId: string, askedMonths: string[], as
   const body = await Promise.all(parts.map(async (p) => (await docsFor(p)).map((d) => ({ ...d, part: p }))));
 
   const covers = (part: PrintPart): string => {
+    if (part === "bank-reconciliation") return `As at ${label(last)}`;
     if (part in AS_AT_LAST) return `Year to date, as at ${label(last)}`;
     if (part === "vouchers") {
       return payments.length
@@ -149,6 +152,7 @@ export async function printPackDocs(accountId: string, askedMonths: string[], as
       {
         columns: ["", "Name", "Signature", "Date"],
         rows: [["Prepared by (bursar / accountant)", "", "", ""], ["Checked by (head of institution)", "", "", ""]],
+        signatures: true,
       },
     ],
   };

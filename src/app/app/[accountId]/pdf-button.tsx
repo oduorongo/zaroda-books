@@ -12,6 +12,7 @@ interface Section {
   rows: Cell[][];
   total?: Cell[];
   note?: string;
+  signatures?: boolean;
 }
 interface ReportDoc {
   title: string;
@@ -103,6 +104,7 @@ export function PdfButton({ href, landscape, months, label = "Download PDF", fil
             styles: { fontSize: 7.5, cellPadding: 1.4, textColor: [0, 0, 0], lineColor: [224, 220, 208], lineWidth: 0.1 },
             headStyles: { fillColor: [245, 242, 232], textColor: [...INK], fontStyle: "bold", halign: "left" },
             columnStyles,
+            bodyStyles: section.signatures ? { minCellHeight: 12, valign: "middle" } : undefined,
             // The closing rule under the totals, as the workbooks draw it.
             didParseCell: (d) => {
               if (section.total && d.section === "body" && d.row.index === body.length - 1) {
