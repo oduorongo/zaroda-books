@@ -12,7 +12,7 @@ export const PRINT_PART_LABEL: Record<PrintPart, string> = {
   ledger: "Ledger, year to date",
   "trial-balance": "Trial balance, each month",
   "cash-flow": "Cash flow statement, year to date",
-  "bank-reconciliation": "Bank reconciliation, each month",
+  "bank-reconciliation": "Bank reconciliation, last month",
   vouchers: "Payment vouchers, first to last",
   acknowledgements: "Capitation acknowledgements",
 };

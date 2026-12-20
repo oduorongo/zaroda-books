@@ -303,7 +303,7 @@ export default function GuidePage() {
       <p>
         Open <strong>Print the books</strong>. Tick the months and the parts, then press <strong>Download the
         books</strong>. You get one PDF: a contents page with page numbers and signature lines, then the cash
-        book, ledger, trial balance, cash flow, bank reconciliation, payment vouchers and capitation
+        book, ledger, trial balance, cash flow, bank reconciliation (as at the last month ticked), payment vouchers and capitation
         acknowledgements, in that order. Print it once.
       </p>
       <ul>

@@ -63,8 +63,8 @@ export function PrintForm({ accountId, months, withEntries, states, capitation, 
         ))}
       </div>
       <p className="note">
-        Cash book, trial balance and bank reconciliation print one for each month ticked. Ledger and cash flow print once,
-        as at the last month ticked. Vouchers print from the first number to the last, so the printer stacks them with the
+        Cash book and trial balance print one for each month ticked. Ledger, cash flow and bank reconciliation print
+        once, as at the last month ticked. Vouchers print from the first number to the last, so the printer stacks them with the
         first at the bottom and the last on top.
       </p>
 
