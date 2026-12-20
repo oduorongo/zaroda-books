@@ -24,6 +24,8 @@ interface ReportDoc {
   filename: string;
   sections: Section[];
   badge?: { label: string; value: string };
+  part?: string;
+  contents?: string[];
 }
 
 const INK = [16, 34, 63] as const;
@@ -41,8 +43,10 @@ const jsonFor = (href: string, month?: string) => {
 };
 
 /** One PDF, one report each month given (or just the one asked for), each starting on a new page. A link may answer with several documents (the voucher book). */
-export function PdfButton({ href, landscape, months, label = "Download PDF", filename, disabled }: {
-  href: string; landscape?: boolean; months?: string[]; label?: string; filename?: string; disabled?: boolean;
+export function PdfButton({ href, landscape, months, label = "Download PDF", filename, disabled, onDone, className = "btn btn-quiet" }: {
+  href: string; landscape?: boolean; months?: string[]; label?: string; filename?: string; disabled?: boolean; className?: string;
+  /** Called once the file has been saved. */
+  onDone?: () => unknown;
 }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -68,30 +72,16 @@ export function PdfButton({ href, landscape, months, label = "Download PDF", fil
         import("jspdf-autotable"),
       ]);
 
-      const pdf = new jsPDF({
-        orientation: (landscape ?? docs[0].landscape) ? "landscape" : "portrait",
-        unit: "mm",
-        format: "a4",
-      });
-      const width = pdf.internal.pageSize.getWidth();
+      const orientationOf = (doc: ReportDoc) => ((landscape ?? doc.landscape) ? "landscape" : "portrait");
+      const pdf = new jsPDF({ orientation: orientationOf(docs[0]), unit: "mm", format: "a4" });
       const margin = 12;
+      const starts: number[] = [];
+      let contentsAt: { doc: ReportDoc; page: number; y: number } | undefined;
 
-      docs.forEach((doc, i) => {
-        if (i) pdf.addPage();
-
-        const top = doc.level ? 10 + drawLevelBand(pdf, doc.level, width / 2, 8) : 10;
-        pdf.setFont("helvetica", "bold").setFontSize(14).setTextColor(...INK);
-        pdf.text(doc.school, width / 2, top + 6, { align: "center" });
-        pdf.setFont("helvetica", "normal").setFontSize(11);
-        pdf.text(doc.title, width / 2, top + 12, { align: "center" });
-        pdf.setFontSize(8.5).setTextColor(...MUTED);
-        pdf.text(`${doc.account} account · FY ${doc.fyLabel} · ${doc.period}`, width / 2, top + 17, { align: "center" });
-        if (doc.badge) drawBadge(pdf, doc.level, doc.badge, width - margin, top - 2);
-        if (doc.level) drawLevelRule(pdf, doc.level, margin, width - margin, top + 20);
-        else pdf.setDrawColor(...INK).setLineWidth(0.4).line(margin, top + 20, width - margin, top + 20);
-
-        let y = top + 28;
-        for (const section of doc.sections) {
+      const drawSections = (doc: ReportDoc, sections: Section[], from: number) => {
+        const width = pdf.internal.pageSize.getWidth();
+        let y = from;
+        for (const section of sections) {
           if (section.heading) {
             pdf.setFont("helvetica", "bold").setFontSize(9.5).setTextColor(...INK);
             pdf.text(section.heading, margin, y);
@@ -131,7 +121,46 @@ export function PdfButton({ href, landscape, months, label = "Download PDF", fil
             y += lines.length * 3.6 + 5;
           }
         }
+      };
+
+      docs.forEach((doc, i) => {
+        // Each document keeps its own shape: a wide cash book and an upright voucher in the same file.
+        if (i) pdf.addPage("a4", orientationOf(doc));
+        starts.push(pdf.getNumberOfPages());
+        const width = pdf.internal.pageSize.getWidth();
+
+        const top = doc.level ? 10 + drawLevelBand(pdf, doc.level, width / 2, 8) : 10;
+        pdf.setFont("helvetica", "bold").setFontSize(14).setTextColor(...INK);
+        pdf.text(doc.school, width / 2, top + 6, { align: "center" });
+        pdf.setFont("helvetica", "normal").setFontSize(11);
+        pdf.text(doc.title, width / 2, top + 12, { align: "center" });
+        pdf.setFontSize(8.5).setTextColor(...MUTED);
+        pdf.text(`${doc.account} account · FY ${doc.fyLabel} · ${doc.period}`, width / 2, top + 17, { align: "center" });
+        if (doc.badge) drawBadge(pdf, doc.level, doc.badge, width - margin, top - 2);
+        if (doc.level) drawLevelRule(pdf, doc.level, margin, width - margin, top + 20);
+        else pdf.setDrawColor(...INK).setLineWidth(0.4).line(margin, top + 20, width - margin, top + 20);
+
+        // The contents page waits until every part is laid out and its page numbers are known.
+        if (doc.contents) contentsAt = { doc, page: pdf.getNumberOfPages(), y: top + 28 };
+        else drawSections(doc, doc.sections, top + 28);
       });
+
+      if (contentsAt) {
+        const { doc, page, y } = contentsAt;
+        const total = pdf.getNumberOfPages();
+        const pagesOf = (part: string) => {
+          const first = docs.findIndex((d) => d.part === part);
+          if (first < 0) return "—";
+          let last = first;
+          while (docs[last + 1]?.part === part) last += 1;
+          const from = starts[first];
+          const to = last + 1 < docs.length ? starts[last + 1] - 1 : total;
+          return from === to ? String(from) : `${from}–${to}`;
+        };
+        const [first, ...rest] = doc.sections;
+        pdf.setPage(page);
+        drawSections(doc, [{ ...first, rows: first.rows.map((r, i) => [...r.slice(0, -1), pagesOf(doc.contents![i])]) }, ...rest], y);
+      }
 
       const printed = formatDate(new Date());
       const pages = pdf.getNumberOfPages();
@@ -140,14 +169,15 @@ export function PdfButton({ href, landscape, months, label = "Download PDF", fil
         pdf.setFont("helvetica", "normal").setFontSize(7).setTextColor(...MUTED);
         pdf.text(
           `Printed ${printed} · ZARODA BOOKS · page ${p} of ${pages}`,
-          width - margin,
+          pdf.internal.pageSize.getWidth() - margin,
           pdf.internal.pageSize.getHeight() - 7,
           { align: "right" },
         );
       }
       drawPoweredBy(pdf);
 
-      pdf.save(filename ? `${filename}.pdf` : `${docs.length > 1 ? docs[0].filename.replace(/-d{4}-d{2}$/, "") + "-months-with-entries" : docs[0].filename}.pdf`);
+      pdf.save(filename ? `${filename}.pdf` : `${docs.length > 1 && !docs[0].contents ? docs[0].filename.replace(/-d{4}-d{2}$/, "") + "-months-with-entries" : docs[0].filename}.pdf`);
+      await onDone?.();
     } catch {
       setFailed(true);
     } finally {
@@ -156,7 +186,7 @@ export function PdfButton({ href, landscape, months, label = "Download PDF", fil
   }
 
   return (
-    <button type="button" className="btn btn-quiet" onClick={download} disabled={busy || disabled}>
+    <button type="button" className={className} onClick={download} disabled={busy || disabled}>
       {busy ? "Preparing…" : failed ? "Failed — try again" : empty ? "Nothing to download" : label}
     </button>
   );

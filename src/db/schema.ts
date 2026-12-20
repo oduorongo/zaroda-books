@@ -690,3 +690,20 @@ export const bankStatements = pgTable("bank_statements", {
   removedAt: timestamp("removed_at"),
   removedBy: uuid("removed_by").references(() => users.id),
 }, (t) => [index("bank_statements_account_idx").on(t.accountId)]);
+
+/**
+ * Each time a set of books is printed: which months and parts, and what each month looked like then, so a month
+ * amended since shows as changed rather than printed. See src/domain/print-runs.ts.
+ */
+export const printRuns = pgTable("print_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id").references(() => accounts.id).notNull(),
+  /** JSON: ["2025-07", ...]. */
+  months: text("months").notNull(),
+  /** JSON: ["cash-book", ...]. */
+  parts: text("parts").notNull(),
+  /** JSON: { "2025-07": "9a1c03fe", ... }. */
+  fingerprints: text("fingerprints").notNull(),
+  printedBy: uuid("printed_by").references(() => users.id).notNull(),
+  printedAt: timestamp("printed_at").defaultNow().notNull(),
+}, (t) => [index("print_runs_account_idx").on(t.accountId)]);

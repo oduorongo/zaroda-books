@@ -1,5 +1,5 @@
 import "server-only";
-import type { AccountType, Payment, SchoolLevel } from "@/domain";
+import type { AccountType, Payment, SchoolLevel, Txn } from "@/domain";
 import {
   balancesAfter, buildCashBook, buildCashFlow, buildLedger, buildTrialBalance,
   csvAmount, formatDate, isCapitationAccount, toCsv, voucherAuthorisationText,
@@ -45,17 +45,25 @@ export interface ReportDoc {
   sections: Section[];
   /** A number printed large in a box at the top right, as the voucher number is. */
   badge?: { label: string; value: string };
+  /** In a printed set: the part this page belongs to, so the contents page can give its page numbers. */
+  part?: string;
+  /** On the contents page: the part each row of the first section stands for. */
+  contents?: string[];
 }
 
 const WIDE: ReportName[] = ["cash-book", "ledger", "payments", "vote-heads"];
+
+/** A book already read, so a printed set of many reports reads it once. */
+export interface Loaded { book: Book; txns: Txn[] }
 
 export async function reportDoc(
   accountId: string,
   report: ReportName,
   asked?: string,
+  loaded?: Loaded,
 ): Promise<ReportDoc> {
-  const { heads, fy, school, account } = await loadBook(accountId);
-  const txns = await getTxns(fy.id);
+  const { heads, fy, school, account } = loaded?.book ?? await loadBook(accountId);
+  const txns = loaded?.txns ?? await getTxns(fy.id);
   const { period } = await getReportPeriod(fy.id, txns, asked);
   const month = monthKey(period.month);
   const asAt = monthName(period.month);
@@ -346,9 +354,10 @@ export async function reportDoc(
 export async function acknowledgementDoc(
   accountId: string,
   transactionId: string,
+  loaded?: Loaded,
 ): Promise<ReportDoc> {
-  const { heads, fy, school, account } = await loadBook(accountId);
-  const txns = await getTxns(fy.id);
+  const { heads, fy, school, account } = loaded?.book ?? await loadBook(accountId);
+  const txns = loaded?.txns ?? await getTxns(fy.id);
   const txn = txns.find((t) => t.id === transactionId);
   if (!txn || txn.kind !== "receipt") throw new Error("Receipt not found.");
 
@@ -409,9 +418,9 @@ export interface VoucherFilter {
 }
 
 /** The financial year's payment vouchers in voucher-number order (only the ticked ones, or those dated from/to, when asked): one per PDF page. */
-export async function voucherBookDocs(accountId: string, filter: VoucherFilter = {}): Promise<ReportDoc[]> {
-  const { heads, fy, school, account } = await loadBook(accountId);
-  const txns = await getTxns(fy.id);
+export async function voucherBookDocs(accountId: string, filter: VoucherFilter = {}, loaded?: Loaded): Promise<ReportDoc[]> {
+  const { heads, fy, school, account } = loaded?.book ?? await loadBook(accountId);
+  const txns = loaded?.txns ?? await getTxns(fy.id);
   const ids = filter.ids?.length ? new Set(filter.ids) : null;
   const payments = txns
     .filter((t): t is Payment => t.kind === "payment")
@@ -474,7 +483,7 @@ function voucherDoc(
   };
 }
 
-const slug = (s: string) =>
+export const slug = (s: string) =>
   s.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
 
 /** The same document, flattened for a spreadsheet. */

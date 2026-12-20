@@ -26,6 +26,7 @@ export function SideNav({ queries = {}, letterBooks = [], showPeople = false }: 
         { label: "Cash and bank", href: `/app/${accountId}/cash-and-bank` },
         { label: "Payments", href: `/app/${accountId}/payments` },
         { label: "FINAL BOOKS", href: `/app/${accountId}/cash-book` },
+        { label: "Print the books", href: `/app/${accountId}/print` },
         { label: "Book progress", href: `/app/${accountId}/progress` },
         { label: "Audit queries", href: `/app/${accountId}/queries`, count: queries[accountId] },
         { label: "Vote heads", href: `/app/${accountId}/vote-heads` },

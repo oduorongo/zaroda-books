@@ -73,10 +73,10 @@ export function drawBadge(pdf: jsPDF, level: SchoolLevel | undefined, badge: { l
 
 /** The Zaroda footnote, at the foot of every page. */
 export function drawPoweredBy(pdf: jsPDF) {
-  const width = pdf.internal.pageSize.getWidth();
-  const height = pdf.internal.pageSize.getHeight();
   for (let p = 1; p <= pdf.getNumberOfPages(); p += 1) {
     pdf.setPage(p);
+    const width = pdf.internal.pageSize.getWidth();
+    const height = pdf.internal.pageSize.getHeight();
     pdf.setFont("helvetica", "italic").setFontSize(6.5).setTextColor(130);
     pdf.text("Powered by ZARODA SOLUTIONS · Reliable. Innovative. Forward.", width / 2, height - 3.5, { align: "center" });
   }

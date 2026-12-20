@@ -8,7 +8,7 @@ export const metadata = {
   alternates: { canonical: "/guide" },
 };
 
-const UPDATED = "11 December 2026";
+const UPDATED = "20 December 2026";
 
 const SECTIONS: [string, string][] = [
   ["start", "1. Getting started"],
@@ -298,6 +298,20 @@ export default function GuidePage() {
         </tbody>
       </table>
       <p><strong>Book progress</strong> shows the year step by step: payments, authorisation, closing, audit.</p>
+
+      <h3>Printing the whole set at once</h3>
+      <p>
+        Open <strong>Print the books</strong>. Tick the months and the parts, then press <strong>Download the
+        books</strong>. You get one PDF: a contents page with page numbers and signature lines, then the cash
+        book, ledger, trial balance, cash flow, bank reconciliation, payment vouchers and capitation
+        acknowledgements, in that order. Print it once.
+      </p>
+      <ul>
+        <li>The vouchers run from the first number to the last, so the printer stacks them with voucher 1 at the bottom and the last on top.</li>
+        <li>Each month is marked <strong>Printed</strong>, <strong>Not printed</strong> or <strong>Changed since printed</strong>. A month is changed if an entry in it, or in an earlier month, was amended after you printed it. Reprint those.</li>
+        <li><strong>New since last print</strong> ticks only the months not printed yet or changed since, so nothing is printed twice. The page warns you if you tick a month that is already printed.</li>
+        <li>The list at the foot of the page shows every earlier print: when, by whom, which months and which parts.</li>
+      </ul>
 
       <h2 id="reconciliation">11. Bank reconciliation and closing a month</h2>
       <h3>Reconcile</h3>
