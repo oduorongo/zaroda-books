@@ -52,7 +52,7 @@ export default async function Page({ params, searchParams }: {
           <table>
             <thead>
               <tr>
-                <th>Date</th><th>Particulars</th><th>Ref</th>
+                <th>Date</th><th>Particulars</th><th>Ref</th>{!isReceiptsSide && <th>Chq no.</th>}
                 <th className="n">Cash</th><th className="n">Bank</th><th className="n">Total</th>
                 {heads.map((h) => <th key={h.code} className="n">{h.name}<br /><span className="note">L.F. {h.order}</span></th>)}
               </tr>
@@ -60,7 +60,7 @@ export default async function Page({ params, searchParams }: {
             <tbody>
               {isReceiptsSide && carry && (
                 <tr className="carry">
-                  <td /><td>{carry.label}</td><td />
+                  <td /><td>{carry.label}</td><td />{!isReceiptsSide && <td />}
                   <td className="n"><Amount c={carry.balances.cash} /></td>
                   <td className="n"><Amount c={carry.balances.bank} /></td>
                   <td className="n"><span className="zero">&ndash;</span></td>
@@ -69,7 +69,7 @@ export default async function Page({ params, searchParams }: {
               )}
               {rows.map((r, i) => (
                 <tr key={i}>
-                  <td>{r.date.slice(8)}</td><td>{r.particulars}</td><td>{r.ref ?? ""}</td>
+                  <td>{r.date.slice(8)}</td><td>{r.particulars}</td><td>{r.ref ?? ""}</td>{!isReceiptsSide && <td>{r.chequeNo ?? ""}</td>}
                   <td className="n"><Amount c={r.cash} /></td>
                   <td className="n"><Amount c={r.bank} /></td>
                   <td className="n"><Amount c={r.total} /></td>
@@ -80,7 +80,7 @@ export default async function Page({ params, searchParams }: {
               ))}
               {!isReceiptsSide && carry && (
                 <tr className="carry">
-                  <td /><td>{carry.label}</td><td />
+                  <td /><td>{carry.label}</td><td />{!isReceiptsSide && <td />}
                   <td className="n"><Amount c={carry.balances.cash} /></td>
                   <td className="n"><Amount c={carry.balances.bank} /></td>
                   <td className="n"><span className="zero">&ndash;</span></td>
@@ -88,7 +88,7 @@ export default async function Page({ params, searchParams }: {
                 </tr>
               )}
               <tr className="total">
-                <td colSpan={3}>Totals</td>
+                <td colSpan={isReceiptsSide ? 3 : 4}>Totals</td>
                 <td className="n">{formatKes(sideTotal.cash)}</td>
                 <td className="n">{formatKes(sideTotal.bank)}</td>
                 <td className="n">{formatKes(sideTotal.total)}</td>

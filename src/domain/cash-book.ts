@@ -30,10 +30,6 @@ const analysisOf = (t: Extract<Txn, { allocations: unknown }>, heads: VoteHead[]
   return a;
 };
 
-/** On the payment side the cheque drawn is the reference the bank statement shows, so it sits beside the voucher. */
-const withCheque = (ref: string | undefined, chequeNo: string | undefined) =>
-  chequeNo ? [ref, `Chq ${chequeNo}`].filter(Boolean).join(" · ") : ref;
-
 /** Builds one month's analysed cash book. Nothing here is stored — it is derived every time. */
 export function buildCashBook(opening: Balances, txns: Txn[], heads: VoteHead[]): CashBook {
   const receipts: CashBookRow[] = [];
@@ -47,22 +43,22 @@ export function buildCashBook(opening: Balances, txns: Txn[], heads: VoteHead[])
       });
     } else if (t.kind === "payment") {
       payments.push({
-        date: t.date, particulars: t.particulars, ref: withCheque(t.vrNo, t.chequeNo), chequeNo: t.chequeNo,
+        date: t.date, particulars: t.particulars, ref: t.vrNo, chequeNo: t.chequeNo,
         cash: t.cash, bank: t.bank, total: t.cash + t.bank, analysis: analysisOf(t, heads),
       });
     } else {
-      const leg = (side: "cash" | "bank", paid: boolean) => ({
+      const leg = (side: "cash" | "bank") => ({
         date: t.date,
         particulars: t.from === "cash" ? "Cash to bank" : "Cash from bank",
-        ref: paid ? withCheque("C", t.chequeNo) : "C",
+        ref: "C",
         chequeNo: t.chequeNo,
         cash: side === "cash" ? t.amount : 0,
         bank: side === "bank" ? t.amount : 0,
         total: 0,
         analysis: blank(heads),
       });
-      receipts.push(leg(t.to, false));
-      payments.push(leg(t.from, true));
+      receipts.push(leg(t.to));
+      payments.push(leg(t.from));
     }
   }
 

@@ -81,7 +81,7 @@ export async function reportDoc(
       before(txns, month),
     );
     const cb = buildCashBook(opening, inMonth(txns, month), heads);
-    const columns = ["Date", "Particulars", "Ref", "Cash", "Bank", "Total", ...heads.map((h) => `${h.name} (L.F. ${h.order})`)];
+    const analysed = heads.map((h) => `${h.name} (L.F. ${h.order})`);
 
     const side = (
       heading: string,
@@ -90,9 +90,13 @@ export async function reportDoc(
       carry: { label: string; cash: number; bank: number },
       carryFirst: boolean,
     ): Section => {
-      const carryRow: Cell[] = ["", carry.label, "", csvAmount(carry.cash), csvAmount(carry.bank), "", ...heads.map(() => "")];
+      // Payments carry the cheque drawn, the number the bank statement shows.
+      const cheque = !carryFirst;
+      const columns = ["Date", "Particulars", "Ref", ...(cheque ? ["Chq no."] : []), "Cash", "Bank", "Total", ...analysed];
+      const gap = cheque ? [""] : [];
+      const carryRow: Cell[] = ["", carry.label, "", ...gap, csvAmount(carry.cash), csvAmount(carry.bank), "", ...heads.map(() => "")];
       const body: Cell[][] = lines.map((r) => [
-        formatDate(r.date), r.particulars, r.ref ?? "",
+        formatDate(r.date), r.particulars, r.ref ?? "", ...(cheque ? [r.chequeNo ?? ""] : []),
         csvAmount(r.cash), csvAmount(r.bank), csvAmount(r.total),
         ...heads.map((h) => csvAmount(r.analysis[h.code] ?? 0)),
       ]);
@@ -100,7 +104,7 @@ export async function reportDoc(
         heading,
         columns,
         rows: carryFirst ? [carryRow, ...body] : [...body, carryRow],
-        total: ["", "Totals", "",
+        total: ["", "Totals", "", ...gap,
           csvAmount(totals.cash + carry.cash), csvAmount(totals.bank + carry.bank), csvAmount(totals.total),
           ...heads.map((h) => csvAmount(totals.analysis[h.code] ?? 0))],
       };
